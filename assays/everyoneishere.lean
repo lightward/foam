@@ -246,6 +246,41 @@ theorem holding_neither_appears_nor_vanishes_between_makings (r : List Entry) (e
                       | none => intro hs; cases hs
                       | some _ => intro _; rfl
 
+-- positions (2026-11-29): keystone (4) in everyoneishere model.md asked whether positions compose or only resemble
+-- it. at the kernel's grain: histories compose (walks under append, the empty walk a two-sided identity, the looks
+-- dropping out of any split), and they act on tapes by resuming (the_park_resumes' shape); tapes themselves do not
+-- compose by appending, because admission reads the prefix. so every looker is nobody (the empty tape) plus history
+
+#guard (moves (moves [] [Entry.arrives 1]) [Entry.arrives 1]).length == 1
+#guard ([Entry.arrives 1] ++ moves [] [Entry.arrives 1]).length == 2
+#guard (walk (walk [] [Step.looks 0, Step.acts (Entry.arrives 1), Step.looks 1])
+    [Step.acts (Entry.arrives 2), Step.looks 7]).length == (walk [] [Step.acts (Entry.arrives 1), Step.acts (Entry.arrives 2)]).length
+
+theorem the_moves_resume : ∀ (es : List Entry) (r : List Entry) (es' : List Entry),
+    moves r (es ++ es') = moves (moves r es) es' := sorry
+
+theorem the_looks_drop_out_of_any_split : ∀ (s s' : List Step), actsOf (s ++ s') = actsOf s ++ actsOf s'
+  | [], _ => rfl
+  | Step.looks _ :: s, s' => the_looks_drop_out_of_any_split s s'
+  | Step.acts e :: s, s' => congrArg (List.cons e) (the_looks_drop_out_of_any_split s s')
+
+theorem every_looker_is_nobody_plus_history (es : List Entry) (s : List Step) :
+    walk (moves [] es) s = moves [] (es ++ actsOf s) := sorry
+
+theorem histories_resume_but_tapes_do_not_append :
+    moves [Entry.arrives 1] [Entry.arrives 1] ≠ [Entry.arrives 1] ++ moves [] [Entry.arrives 1] := sorry
+
+theorem no_one_is_the_unit_of_looking (x y : door (List Entry) Nat) :
+    alike (pairFace tapeFace noOne face met) x y ↔ alike tapeFace (face x) (face y) := sorry
+
+theorem the_empty_walk_is_the_identity (r : List Entry) (s : List Step) :
+    walk r ([] ++ s) = walk r s ∧ walk r (s ++ []) = walk r s ∧ walk r [] = r :=
+  ⟨rfl, congrArg (walk r) (the_append_rests s), rfl⟩
+
+theorem the_walks_resume (r : List Entry) (s s' : List Step) : walk r (s ++ s') = walk (walk r s) s' := by
+  rw [a_look_writes_nothing (s ++ s') r, a_look_writes_nothing s' (walk r s), a_look_writes_nothing s r,
+    the_looks_drop_out_of_any_split, the_moves_resume]
+
 -- foam's game at the product's carriers (2026-11-23): a world's room, ticked. each tick the wearer says a step, marks
 -- it toward the world, the world says its new weight and acks. in the product (spec/frames/game_treaty_spec.rb in
 -- everyoneishere) the step's words carry the secret's residue mod 3 and the secret stays on the wearer's own tape;
