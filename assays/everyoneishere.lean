@@ -281,6 +281,110 @@ theorem the_walks_resume (r : List Entry) (s s' : List Step) : walk r (s ++ s') 
   rw [a_look_writes_nothing (s ++ s') r, a_look_writes_nothing s' (walk r s), a_look_writes_nothing s r,
     the_looks_drop_out_of_any_split, the_moves_resume]
 
+-- what a looker tells apart (2026-11-29): everyoneishere draws each tape in the looker's own chart, never the
+-- kernel's numbering, and asked how a page should order and fold rooms a looker can't tell apart. reach is
+-- room-granular (a host insulates an arrival with a fresh room), so whoever looks into a room reads its whole tape
+
+def renameEntry (σ : Nat → Nat) : Entry → Entry
+  | Entry.arrives s => Entry.arrives (σ s)
+  | Entry.says s => Entry.says (σ s)
+  | Entry.marks s w t => Entry.marks (σ s) w (t.map σ)
+  | Entry.acks s k => Entry.acks (σ s) k
+
+def renamed (σ : Nat → Nat) (r : List Entry) : List Entry := r.map (renameEntry σ)
+
+def depthFace : Face := ⟨List Entry, Unit, Nat, fun r _ => r.length⟩
+
+def readsTheOrder (L : Face) (o : L.State → L.State → Bool) : Prop :=
+  ∀ x x' y y', alike L x x' → alike L y y' → o x y = o x' y'
+
+def theDayRenamedDepth : Nat := (renamed (fun s => s + 10) theDay).length
+def theDayRenamedHolder : Option Nat := holder (renamed (fun s => s + 10) theDay) 4
+def twoArrivalsMergedDepth : Nat := (moves [] (renamed (fun _ => 1) [Entry.arrives 1, Entry.arrives 2])).length
+def twoArrivalsDepth : Nat := (moves [] [Entry.arrives 1, Entry.arrives 2]).length
+
+#guard theDayRenamedDepth == theDay.length
+#guard theDayRenamedHolder == some 12
+#guard twoArrivalsMergedDepth == 1
+#guard twoArrivalsDepth == 2
+
+theorem the_depth_hears_no_renaming (σ : Nat → Nat) : unheard depthFace (renamed σ) := sorry
+
+theorem a_renaming_is_read_on_the_tape : ¬ unheard tapeFace (renamed Nat.succ) := by
+  intro h
+  have hb := congrArg (fun o : Option Entry => seated o.toList 1) (h [Entry.arrives 1] (1 : Nat))
+  nomatch hb
+
+theorem the_step_follows_any_renaming (σ : Nat → Nat) (n i : Nat) (e : Entry) (x : Option Nat) :
+    stepHolder n i (renameEntry σ e) (x.map σ) = (stepHolder n i e x).map σ := by
+  cases e with
+  | arrives _ => rfl
+  | says _ => rfl
+  | marks m w t =>
+      show either (Nat.beq i n) (some (σ m)) (x.map σ) = (either (Nat.beq i n) (some m) x).map σ
+      cases Nat.beq i n <;> rfl
+  | acks a k =>
+      show either (Nat.beq k n) (some (σ a)) (x.map σ) = (either (Nat.beq k n) (some a) x).map σ
+      cases Nat.beq k n <;> rfl
+
+theorem the_holding_walk_follows_any_renaming (σ : Nat → Nat) (n : Nat) :
+    ∀ (r : List Entry) (i : Nat) (x : Option Nat), holderGo n (renamed σ r) i (x.map σ) = (holderGo n r i x).map σ
+  | [], _, _ => rfl
+  | e :: r, i, x => by
+      show holderGo n (renamed σ r) (i + 1) (stepHolder n i (renameEntry σ e) (x.map σ)) = (holderGo n r (i + 1) (stepHolder n i e x)).map σ
+      rw [the_step_follows_any_renaming σ n i e x]
+      exact the_holding_walk_follows_any_renaming σ n r (i + 1) (stepHolder n i e x)
+
+theorem the_holder_follows_any_renaming (σ : Nat → Nat) (r : List Entry) (n : Nat) :
+    holder (renamed σ r) n = (holder r n).map σ :=
+  the_holding_walk_follows_any_renaming σ n r 1 none
+
+theorem no_entry_sits_at_zero : ∀ r : List Entry, entryAt r 0 = none
+  | [] => rfl
+  | _ :: _ => rfl
+
+theorem the_tape_reads_back : ∀ (r r' : List Entry), (∀ n, entryAt r n = entryAt r' n) → r = r'
+  | [], [], _ => rfl
+  | [], _ :: _, h => nomatch h 1
+  | _ :: _, [], h => nomatch h 1
+  | e :: r, e' :: r', h => by
+      have he : some e = some e' := h 1
+      cases he
+      exact congrArg (List.cons e) (the_tape_reads_back r r' (fun n => match n with
+        | 0 => (no_entry_sits_at_zero r).trans (no_entry_sits_at_zero r').symm
+        | k + 1 => h (k + 2)))
+
+theorem the_tape_face_is_exact (r r' : List Entry) : alike tapeFace r r' ↔ r = r' :=
+  ⟨the_tape_reads_back r r', fun h => by rw [h]; exact fun _ => rfl⟩
+
+theorem the_depth_is_read_wherever_the_room_is {r r' : List Entry} (h : alike tapeFace r r') :
+    r.length = r'.length :=
+  congrArg List.length ((the_tape_face_is_exact r r').mp h)
+
+theorem a_partial_view_would_not_read_the_depth :
+    alike (rehear tapeFace (fun _ : Unit => (1 : Nat))) [Entry.arrives 1] [Entry.arrives 1, Entry.arrives 2] ∧
+      [Entry.arrives 1].length ≠ [Entry.arrives 1, Entry.arrives 2].length :=
+  ⟨fun _ => rfl, fun h => nomatch congrArg (Nat.beq 1) h⟩
+
+theorem no_looker_orders_what_it_cannot_tell_apart (L : Face) (o : L.State → L.State → Bool)
+    (ho : readsTheOrder L o) {x y : L.State} (h : alike L x y) : o x y = o y x :=
+  ho x y y x h (fun p => (h p).symm)
+
+theorem any_order_among_the_alike_is_someone_elses_chart (L : Face) (o : L.State → L.State → Bool)
+    {x y : L.State} (h : alike L x y) (strict : o x y ≠ o y x) : ¬ readsTheOrder L o :=
+  fun ho => strict (no_looker_orders_what_it_cannot_tell_apart L o ho h)
+
+theorem the_kernels_numbers_are_no_lookers_order : ¬ readsTheOrder (reseat tapeFace (fun _ : Nat => [])) Nat.blt :=
+  any_order_among_the_alike_is_someone_elses_chart (reseat tapeFace (fun _ : Nat => [])) Nat.blt
+    (x := (1 : Nat)) (y := (2 : Nat)) (fun _ => rfl) (fun h => nomatch h)
+
+theorem the_kernel_reads_its_numbers_one_seat_wider :
+    ¬ alike (sharpen (reseat tapeFace (fun _ : Nat => [])) (fun n : Nat => n)) (1 : Nat) (2 : Nat) := sorry
+
+theorem the_lookers_own_history_parts_no_rooms_it_reads_alike (mine : List Entry) {X : Type}
+    (g : List Entry → List Entry → X) {a b : List Entry} (h : alike tapeFace a b) : g mine a = g mine b := by
+  rw [(the_tape_face_is_exact a b).mp h]
+
 -- foam's game at the product's carriers (2026-11-23): a world's room, ticked. each tick the wearer says a step, marks
 -- it toward the world, the world says its new weight and acks. in the product (spec/frames/game_treaty_spec.rb in
 -- everyoneishere) the step's words carry the secret's residue mod 3 and the secret stays on the wearer's own tape;
