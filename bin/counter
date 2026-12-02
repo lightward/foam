@@ -53,6 +53,11 @@
 #   bin/counter draw grown/assays/<arc>.lean
 #     the assay as the grid its makers would draw: seats down, probes across, a mark where a seat
 #     hears, the walls beside each seat as the theorems that cite it, the doors below. markdown
+#   bin/counter capability [vectors.jsonl] [--rows]
+#     the product's kernel and its assay, asked the same questions: everyoneishere's own answers (which
+#     next moves it admits from a tape, written as vectors by its bin/capabilities) against
+#     EveryoneIsHere.admit on the same tapes. counts, every class where the two part with its shortest
+#     tape, every row with --rows; exit 0 only when nothing parted
 #   bin/counter pin [--set] [grown/*.lean]
 #     the artifacts by fingerprint against the pins committed beside the germs: identical
 #     or moved; --set pins them. anchor the end so the means can float
@@ -1112,6 +1117,7 @@ if mutual:
   draw) shift; exec "$ROOT/bin/draw.sh" "$@" ;;
   schema) shift; exec "$ROOT/bin/schema.sh" "$@" ;;
   treaty) shift; exec "$ROOT/bin/treaty.sh" "$@" ;;
+  capability) shift; exec "$ROOT/bin/capability.sh" "$@" ;;
   pin)
     # the artifacts by fingerprint against the pins committed beside the germs (`pins`: one artifact per
     # line, path and fingerprint): identical, or MOVED and said so, or unpinned; --set writes them. a pin
