@@ -58,11 +58,12 @@
 #     next moves it admits from a tape, written as vectors by its bin/capabilities) against
 #     EveryoneIsHere.admit on the same tapes. counts, every class where the two part with its shortest
 #     tape, every row with --rows; exit 0 only when nothing parted
-#   bin/counter inert [vectors.jsonl ...] [--rows]
-#     the capability graph the vectors describe, read for inertness: a tape is inert when every move
-#     it admits commutes with every other (either order admitted, one state after) and no seat reads
-#     anything but rest; where not, the minimal witnesses. the assay's own tapes too, and the reactive
-#     vectors the check must catch (assays/reactive.capabilities.jsonl). a reading, never a proof
+#   bin/counter inert [vectors.jsonl ...] [--write-reactive]
+#     the capability graph a set of vectors describes, read for inertness by the kernel's own readings:
+#     is a seat at rest ever left holding by another seat's move; is an end at rest ever moved or read
+#     differently; do two admitted moves fail to pass each other anywhere but on one open end. each
+#     class of witness with its shortest tape. default: the product's vectors, and the reactive room's
+#     (assays/reactive.lean, rewritten from its defs), which must be caught. a reading, never a proof
 #   bin/counter pin [--set] [grown/*.lean]
 #     the artifacts by fingerprint against the pins committed beside the germs: identical
 #     or moved; --set pins them. anchor the end so the means can float

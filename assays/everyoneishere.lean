@@ -1,5 +1,6 @@
 import Face
-open Room Face
+import Inert
+open Room Face Inert
 set_option autoImplicit false
 
 namespace EveryoneIsHere
@@ -889,5 +890,448 @@ theorem the_world_room_merges_the_secrets (k s s' : Nat) :
 
 theorem a_wider_seat_reads_the_secret (k : Nat) {s s' : Nat} (h : s ≠ s') :
     ¬ alike (widen tapeFace Nat) (atTheDoor (worldAfter k s) s) (atTheDoor (worldAfter k s') s') := sorry
+
+def kernel : Machine Entry (List Entry) := ⟨List Entry, [], move, fun r => r⟩
+
+-- inertness (2026-12-02): "doesn't react, stable in any environment", asked of the product's kernel in algebra. the
+-- capability graph is a machine in Face's sense: its states are tapes, its letters entries, its step `move`, and a
+-- word of entries acts by `park` (the assay's `moves`); admission is read off the step, since a refusal is exactly
+-- where the step rests. the product's own word for the inert state is rest: a seat is at rest when it holds nothing
+-- open (lib/everyoneishere/room/ends.rb in everyoneishere: "nothing becomes yours because someone pointed at you").
+-- so the environment of a seat is every move by another seat, and its face is its home, what it holds open: a seat at
+-- rest is inert there (Inert.inert), no word of the others' is heard. an end at rest is inert to everyone, its own
+-- holder included: no move takes it, and every reading of it stands. what an answer balances is not carried here (the
+-- assay has no `answers` entry): rest below is rest by letting go, and an end balanced by an answer reads open
+
+theorem the_moves_are_the_kernels_park : ∀ (es r : List Entry), moves r es = park kernel r es
+  | [], _ => rfl
+  | e :: es, r => the_moves_are_the_kernels_park es (move r e)
+
+theorem one_more_is_not_the_same : ∀ (r : List Entry) (e : Entry), r ++ [e] ≠ r
+  | [], _, h => nomatch h
+  | _ :: r, e, h => one_more_is_not_the_same r e (List.cons.inj h).2
+
+theorem a_refusal_is_where_the_step_rests (r : List Entry) (e : Entry) : admit r e = false ↔ move r e = r := by
+  constructor
+  · intro no
+    show keepIf (admit r e) (r ++ [e]) r = r
+    rw [no]
+    rfl
+  · intro same
+    cases ha : admit r e with
+    | false => rfl
+    | true => exact absurd ((an_admitted_move_is_appended r e ha).symm.trans same) (one_more_is_not_the_same r e)
+
+def mover : Entry → Nat
+  | Entry.arrives s => s
+  | Entry.says s => s
+  | Entry.marks s _ _ => s
+  | Entry.acks s _ => s
+  | Entry.releases s _ _ => s
+
+def anothers (s : Nat) (e : Entry) : Bool := !Nat.beq (mover e) s
+
+def heldBy (s : Nat) : Option Nat → Bool
+  | some x => Nat.beq x s
+  | none => false
+
+def holdsOpen (r : List Entry) (s n : Nat) : Bool := heldBy s (holder r n) && !letGo r n
+
+def homeFace (s : Nat) : Face := ⟨List Entry, Nat, Bool, fun r n => holdsOpen r s n⟩
+
+def atRest (r : List Entry) (s : Nat) : Prop := ∀ n, holdsOpen r s n = false
+
+def holdsNoneUpTo (r : List Entry) (s : Nat) : Nat → Bool
+  | 0 => true
+  | k + 1 => !holdsOpen r s (k + 1) && holdsNoneUpTo r s k
+
+def restsOn (r : List Entry) (s : Nat) : Bool := holdsNoneUpTo r s r.length
+
+theorem a_step_of_anothers_hands_no_one_an_end (s n j : Nat) (e : Entry) (x : Option Nat) (b : Bool)
+    (other : anothers s e = true) (free : (heldBy s x && !b) = false) :
+    (heldBy s (stepHolder n j e x) && !stepLetGo n j e b) = false := by
+  cases e with
+  | arrives _ => exact free
+  | says _ => exact free
+  | marks m w t =>
+      have o : (!Nat.beq m s) = true := other
+      show (heldBy s (either (Nat.beq j n) (some m) x) && !(!Nat.beq j n && b)) = false
+      cases Nat.beq j n with
+      | false => exact free
+      | true =>
+          show (Nat.beq m s && !(false && b)) = false
+          cases hm : Nat.beq m s with
+          | false => rfl
+          | true => rw [hm] at o; cases o
+  | acks a k =>
+      have o : (!Nat.beq a s) = true := other
+      show (heldBy s (either (Nat.beq k n) (some a) x) && !b) = false
+      cases Nat.beq k n with
+      | false => exact free
+      | true =>
+          show (Nat.beq a s && !b) = false
+          cases hm : Nat.beq a s with
+          | false => rfl
+          | true => rw [hm] at o; cases o
+  | releases a k t =>
+      cases t with
+      | some _ => exact free
+      | none =>
+          show (heldBy s x && !(Nat.beq k n || b)) = false
+          revert free
+          cases heldBy s x with
+          | false => intro _; rfl
+          | true =>
+              cases b with
+              | false => intro free; cases free
+              | true => intro _; cases Nat.beq k n <;> rfl
+
+theorem no_move_of_anothers_hands_a_seat_an_end (r : List Entry) (e : Entry) (s n : Nat)
+    (other : anothers s e = true) (free : holdsOpen r s n = false) : holdsOpen (move r e) s n = false := by
+  show holdsOpen (keepIf (admit r e) (r ++ [e]) r) s n = false
+  cases admit r e with
+  | false => exact free
+  | true =>
+      show (heldBy s (holderGo n (r ++ [e]) 1 none) && !readGo (stepLetGo n) (r ++ [e]) 1 false) = false
+      rw [the_holder_reads_the_last_entry n r 1 none e, a_reading_reads_the_last_entry (stepLetGo n) r 1 false e]
+      exact a_step_of_anothers_hands_no_one_an_end s n (1 + r.length) e (holder r n) (letGo r n) other free
+
+theorem no_word_of_the_others_hands_a_seat_an_end (s n : Nat) : ∀ (es r : List Entry),
+    among (anothers s) es = true → holdsOpen r s n = false → holdsOpen (moves r es) s n = false
+  | [], _, _, free => free
+  | e :: es, r, others, free =>
+      no_word_of_the_others_hands_a_seat_an_end s n es (move r e) (the_second_of_both others)
+        (no_move_of_anothers_hands_a_seat_an_end r e s n (the_first_of_both others) free)
+
+theorem a_seat_at_rest_is_inert (r : List Entry) (s : Nat) (rest : atRest r s) :
+    inert (homeFace s) kernel (fun r => r) (anothers s) r :=
+  what_rests_at_every_step_is_inert (homeFace s) kernel (fun r => r) (anothers s) (fun r => atRest r s)
+    (fun r e hr he n => no_move_of_anothers_hands_a_seat_an_end r e s n he (hr n))
+    (fun r e hr he n => (no_move_of_anothers_hands_a_seat_an_end r e s n he (hr n)).trans (hr n).symm)
+    r rest
+
+theorem a_seat_at_rest_stays_at_rest_whatever_the_others_do (r : List Entry) (s : Nat) (rest : atRest r s)
+    (es : List Entry) (others : among (anothers s) es = true) : atRest (moves r es) s :=
+  fun n => no_word_of_the_others_hands_a_seat_an_end s n es r others (rest n)
+
+theorem at_rest_the_others_words_pass (r : List Entry) (s : Nat) (rest : atRest r s) (a b : List Entry)
+    (ha : among (anothers s) a = true) (hb : among (anothers s) b = true) :
+    alike (homeFace s) (moves r (a ++ b)) (moves r (b ++ a)) := by
+  rw [the_moves_are_the_kernels_park (a ++ b) r, the_moves_are_the_kernels_park (b ++ a) r]
+  exact at_an_inert_state_any_two_words_pass (homeFace s) kernel (fun r => r) (anothers s) r
+    (a_seat_at_rest_is_inert r s rest) a b ha hb
+
+def touches (n j : Nat) : Entry → Bool
+  | Entry.marks _ _ _ => Nat.beq j n
+  | Entry.acks _ k => Nat.beq k n
+  | Entry.releases _ k _ => Nat.beq k n
+  | Entry.arrives _ => false
+  | Entry.says _ => false
+
+def standing (r : List Entry) (n : Nat) : (Option Nat × Option Nat) × (Bool × Bool) :=
+  ((holder r n, toward r n), (acked r n, letGo r n))
+
+def endFace (n : Nat) : Face := ⟨List Entry, Unit, (Option Nat × Option Nat) × (Bool × Bool), fun r _ => standing r n⟩
+
+def endAtRest (r : List Entry) (n : Nat) : Prop := (∃ d, entryAt r n = some d) ∧ letGo r n = true
+
+theorem an_entry_that_does_not_touch_an_end_leaves_it (n j : Nat) (e : Entry) (x p : Option Nat) (a g : Bool)
+    (off : touches n j e = false) :
+    stepHolder n j e x = x ∧ stepToward n j e p = p ∧ stepAcked n j e a = a ∧ stepLetGo n j e g = g := by
+  cases e with
+  | arrives _ => exact ⟨rfl, rfl, rfl, rfl⟩
+  | says _ => exact ⟨rfl, rfl, rfl, rfl⟩
+  | marks m w t =>
+      have off' : Nat.beq j n = false := off
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · show either (Nat.beq j n) (some m) x = x
+        rw [off']
+        rfl
+      · show either (Nat.beq j n) t p = p
+        rw [off']
+        rfl
+      · show (!Nat.beq j n && a) = a
+        rw [off']
+        rfl
+      · show (!Nat.beq j n && g) = g
+        rw [off']
+        rfl
+  | acks h k =>
+      have off' : Nat.beq k n = false := off
+      refine ⟨?_, rfl, ?_, rfl⟩
+      · show either (Nat.beq k n) (some h) x = x
+        rw [off']
+        rfl
+      · show (Nat.beq k n || a) = a
+        rw [off']
+        rfl
+  | releases h k t =>
+      have off' : Nat.beq k n = false := off
+      cases t with
+      | none =>
+          refine ⟨rfl, rfl, rfl, ?_⟩
+          show (Nat.beq k n || g) = g
+          rw [off']
+          rfl
+      | some t =>
+          refine ⟨rfl, ?_, ?_, rfl⟩
+          · show either (Nat.beq k n) (some t) p = p
+            rw [off']
+            rfl
+          · show (!Nat.beq k n && a) = a
+            rw [off']
+            rfl
+
+theorem no_admitted_move_touches_an_end_at_rest (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
+    (made : entryAt r n = some d) (done : letGo r n = true) (ok : admit r e = true) :
+    touches n (1 + r.length) e = false := by
+  cases e with
+  | arrives _ => rfl
+  | says _ => rfl
+  | marks m w t =>
+      show Nat.beq (1 + r.length) n = false
+      cases hb : Nat.beq (1 + r.length) n with
+      | false => rfl
+      | true =>
+          have empty := the_next_place_is_empty r
+          rw [Nat.add_comm, Nat.eq_of_beq_eq_true hb, made] at empty
+          cases empty
+  | acks h k =>
+      show Nat.beq k n = false
+      cases hb : Nat.beq k n with
+      | false => rfl
+      | true =>
+          rw [Nat.eq_of_beq_eq_true hb, no_ack_takes_a_let_go_end r h n done] at ok
+          cases ok
+  | releases h k t =>
+      show Nat.beq k n = false
+      cases hb : Nat.beq k n with
+      | false => rfl
+      | true =>
+          rw [Nat.eq_of_beq_eq_true hb, no_release_moves_a_let_go_end r h n t done] at ok
+          cases ok
+
+theorem an_end_at_rest_stands_at_a_move (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
+    (made : entryAt r n = some d) (done : letGo r n = true) : standing (move r e) n = standing r n := by
+  show standing (keepIf (admit r e) (r ++ [e]) r) n = standing r n
+  cases ha : admit r e with
+  | false => rfl
+  | true =>
+      have ⟨h1, h2, h3, h4⟩ := an_entry_that_does_not_touch_an_end_leaves_it n (1 + r.length) e (holder r n)
+        (toward r n) (acked r n) (letGo r n) (no_admitted_move_touches_an_end_at_rest r e n d made done ha)
+      show ((holderGo n (r ++ [e]) 1 none, readGo (stepToward n) (r ++ [e]) 1 none),
+        (readGo (stepAcked n) (r ++ [e]) 1 false, readGo (stepLetGo n) (r ++ [e]) 1 false)) = standing r n
+      rw [the_holder_reads_the_last_entry n r 1 none e, a_reading_reads_the_last_entry (stepToward n) r 1 none e,
+        a_reading_reads_the_last_entry (stepAcked n) r 1 false e,
+        a_reading_reads_the_last_entry (stepLetGo n) r 1 false e]
+      show ((stepHolder n (1 + r.length) e (holder r n), stepToward n (1 + r.length) e (toward r n)),
+        (stepAcked n (1 + r.length) e (acked r n), stepLetGo n (1 + r.length) e (letGo r n))) = standing r n
+      rw [h1, h2, h3, h4]
+      rfl
+
+theorem an_end_at_rest_is_inert (r : List Entry) (n : Nat) (rest : endAtRest r n) :
+    inert (endFace n) kernel (fun r => r) (fun _ => true) r :=
+  what_rests_at_every_step_is_inert (endFace n) kernel (fun r => r) (fun _ => true) (fun r => endAtRest r n)
+    (fun r e hr _ => hr.1.elim fun d made =>
+      ⟨⟨d, a_move_keeps_the_entries r e n d made⟩, a_let_go_end_stays_let_go_at_a_move r e n d made hr.2⟩)
+    (fun r e hr _ _ => hr.1.elim fun d made => an_end_at_rest_stands_at_a_move r e n d made hr.2)
+    r rest
+
+theorem no_move_takes_an_end_at_rest (r : List Entry) (n : Nat) (rest : endAtRest r n) (es : List Entry)
+    (h : Nat) (t : Option Nat) :
+    admit (moves r es) (Entry.acks h n) = false ∧ admit (moves r es) (Entry.releases h n t) = false :=
+  rest.1.elim fun d made =>
+    ⟨no_ack_takes_a_let_go_end (moves r es) h n (a_let_go_end_stays_let_go n d es r made rest.2),
+     no_release_moves_a_let_go_end (moves r es) h n t (a_let_go_end_stays_let_go n d es r made rest.2)⟩
+
+theorem a_seat_at_rest_in_two_rooms_is_at_rest_where_they_meet (r r' : List Entry) (s : Nat)
+    (rest : atRest r s) (rest' : atRest r' s) :
+    inert (pairFace (homeFace s) (homeFace s) (fun x : List Entry × List Entry => x.1) (fun x => x.2))
+      (meet kernel kernel admit admit) (fun x => x) (anothers s) (r, r') :=
+  two_inert_states_meet_inert (homeFace s) (homeFace s) kernel kernel admit admit (fun r => r) (fun r => r)
+    (anothers s) r r' (a_seat_at_rest_is_inert r s rest) (a_seat_at_rest_is_inert r' s rest')
+
+-- rest as it is computed (restsOn, a walk over the places on the tape) is rest as it is stated (atRest, of every
+-- number), on any tape the moves wrote: such a tape holds nothing at a place it does not have
+
+theorem the_last_place_holds_the_last_entry : ∀ (r : List Entry) (e : Entry), entryAt (r ++ [e]) (r.length + 1) = some e
+  | [], _ => rfl
+  | _ :: r, e => the_last_place_holds_the_last_entry r e
+
+theorem an_empty_place_was_empty (r : List Entry) (e : Entry) (n : Nat) (h : entryAt (r ++ [e]) n = none) :
+    entryAt r n = none := by
+  cases hd : entryAt r n with
+  | none => rfl
+  | some d =>
+      rw [the_tape_keeps_its_entries r n d e hd] at h
+      cases h
+
+theorem a_move_holds_nothing_off_the_tape (r : List Entry) (e : Entry)
+    (snd : ∀ n, entryAt r n = none → holder r n = none) :
+    ∀ n, entryAt (move r e) n = none → holder (move r e) n = none := by
+  intro n
+  show entryAt (keepIf (admit r e) (r ++ [e]) r) n = none → holder (keepIf (admit r e) (r ++ [e]) r) n = none
+  cases ha : admit r e with
+  | false => exact snd n
+  | true =>
+      intro hn'
+      have hn : entryAt (r ++ [e]) n = none := hn'
+      have empty : entryAt r n = none := an_empty_place_was_empty r e n hn
+      show holderGo n (r ++ [e]) 1 none = none
+      rw [the_holder_reads_the_last_entry n r 1 none e]
+      show stepHolder n (1 + r.length) e (holder r n) = none
+      rw [snd n empty]
+      cases e with
+      | arrives _ => rfl
+      | says _ => rfl
+      | releases _ _ _ => rfl
+      | marks m w t =>
+          show either (Nat.beq (1 + r.length) n) (some m) none = none
+          cases hb : Nat.beq (1 + r.length) n with
+          | false => rfl
+          | true =>
+              have last := the_last_place_holds_the_last_entry r (Entry.marks m w t)
+              rw [Nat.add_comm, Nat.eq_of_beq_eq_true hb, hn] at last
+              cases last
+      | acks a k =>
+          show either (Nat.beq k n) (some a) none = none
+          cases hb : Nat.beq k n with
+          | false => rfl
+          | true =>
+              have ha' : ackable r a k (entryAt r k) = true := ha
+              rw [Nat.eq_of_beq_eq_true hb, empty] at ha'
+              cases ha'
+
+theorem a_written_tape_holds_nothing_off_itself : ∀ (es r : List Entry),
+    (∀ n, entryAt r n = none → holder r n = none) → ∀ n, entryAt (moves r es) n = none → holder (moves r es) n = none
+  | [], _, snd => snd
+  | e :: es, r, snd => a_written_tape_holds_nothing_off_itself es (move r e) (a_move_holds_nothing_off_the_tape r e snd)
+
+theorem a_place_on_the_tape_is_within_it : ∀ (r : List Entry) (n : Nat) (d : Entry),
+    entryAt r n = some d → ∃ j, r.length = n + j
+  | [], _, _, h => nomatch h
+  | _ :: _, 0, _, h => nomatch h
+  | _ :: r, 1, _, _ => ⟨r.length, Nat.add_comm r.length 1⟩
+  | _ :: r, n + 2, d, h =>
+      (a_place_on_the_tape_is_within_it r (n + 1) d h).elim fun j hj =>
+        ⟨j, (congrArg (· + 1) hj).trans (Nat.add_right_comm (n + 1) j 1)⟩
+
+theorem what_is_walked_is_every_place_up_to_it (r : List Entry) (s : Nat) : ∀ (j n : Nat),
+    holdsNoneUpTo r s (n + j) = true → n = 0 ∨ holdsOpen r s n = false
+  | 0, 0, _ => Or.inl rfl
+  | 0, n + 1, walked => by
+      have here : (!holdsOpen r s (n + 1)) = true := the_first_of_two walked
+      cases hh : holdsOpen r s (n + 1) with
+      | false => exact Or.inr rfl
+      | true => rw [hh] at here; cases here
+  | j + 1, n, walked => what_is_walked_is_every_place_up_to_it r s j n (the_second_of_two walked)
+
+theorem what_rests_on_a_written_tape_is_at_rest (es : List Entry) (s : Nat)
+    (computed : restsOn (moves [] es) s = true) : atRest (moves [] es) s := by
+  intro n
+  cases hd : entryAt (moves [] es) n with
+  | none =>
+      show (heldBy s (holder (moves [] es) n) && !letGo (moves [] es) n) = false
+      rw [a_written_tape_holds_nothing_off_itself es [] (fun _ _ => rfl) n hd]
+      rfl
+  | some d =>
+      have ⟨j, hj⟩ := a_place_on_the_tape_is_within_it (moves [] es) n d hd
+      have walked : holdsNoneUpTo (moves [] es) s (n + j) = true := by
+        rw [← hj]
+        exact computed
+      cases what_is_walked_is_every_place_up_to_it (moves [] es) s j n walked with
+      | inr free => exact free
+      | inl zero =>
+          rw [zero, no_entry_sits_at_zero] at hd
+          cases hd
+
+theorem a_seat_the_tape_reads_at_rest_is_inert (es : List Entry) (s : Nat)
+    (computed : restsOn (moves [] es) s = true) :
+    inert (homeFace s) kernel (fun r => r) (anothers s) (moves [] es) :=
+  a_seat_at_rest_is_inert (moves [] es) s (what_rests_on_a_written_tape_is_at_rest es s computed)
+
+-- the candidate, tested: a move that commutes with every move (the center). at the tape's own face it holds what is
+-- refused everywhere and no arrival, since the tape keeps the order of everything it admits; and at a seat's home it
+-- fails wherever an end is offered, since two who may take it cannot both. so the room reacts, at its open ends, and
+-- what is inert in it is a state (rest), not a move. the loop (everyoneishere model.md) is rest reached with no pair
+-- mutual: three handoffs, each seat taking one end and giving one, as rock, paper, scissors each beat one and lose one
+
+theorem the_tape_hears_the_order_of_two_arrivals :
+    ¬ passes tapeFace kernel (fun r => r) [Entry.arrives 1] [Entry.arrives 2] := by
+  intro h
+  have hb := congrArg (fun o : Option Entry => seated o.toList 1) (h [] [] (1 : Nat))
+  nomatch hb
+
+theorem an_arrival_is_not_central : ¬ central tapeFace kernel (fun r => r) [Entry.arrives 1] :=
+  fun h => the_tape_hears_the_order_of_two_arrivals (h [Entry.arrives 2])
+
+theorem a_mark_of_no_place_is_refused (r : List Entry) (h : Nat) (t : Option Nat) :
+    move r (Entry.marks h 0 t) = r := by
+  show keepIf (seated r h && saidBy h (entryAt r 0)) (r ++ [Entry.marks h 0 t]) r = r
+  rw [no_entry_sits_at_zero r]
+  cases seated r h <;> rfl
+
+theorem what_is_refused_everywhere_is_silent (h : Nat) (t : Option Nat) :
+    silent tapeFace kernel (fun r => r) [Entry.marks h 0 t] := by
+  intro r w p
+  show entryAt (park kernel (move r (Entry.marks h 0 t)) w) p = entryAt (park kernel r w) p
+  rw [a_mark_of_no_place_is_refused r h t]
+
+def theOffer : List Entry :=
+  moves [] [Entry.arrives 1, Entry.arrives 2, Entry.arrives 3, Entry.says 1, Entry.marks 1 4 none]
+def theOfferTakenByTwo : List Entry := moves theOffer [Entry.acks 2 5, Entry.acks 3 5]
+def theOfferTakenByThree : List Entry := moves theOffer [Entry.acks 3 5, Entry.acks 2 5]
+
+#guard admit theOffer (Entry.acks 2 5) == true
+#guard admit theOffer (Entry.acks 3 5) == true
+#guard admit (move theOffer (Entry.acks 2 5)) (Entry.acks 3 5) == false
+#guard admit (move theOffer (Entry.acks 3 5)) (Entry.acks 2 5) == false
+#guard holder theOfferTakenByTwo 5 == some 2
+#guard holder theOfferTakenByThree 5 == some 3
+#guard holdsOpen theOfferTakenByTwo 2 5 == true
+#guard holdsOpen theOfferTakenByThree 2 5 == false
+
+theorem an_offer_is_where_the_room_reacts :
+    ¬ passes (homeFace 2) kernel (fun r => r) [Entry.acks 2 5] [Entry.acks 3 5] := by
+  intro h
+  have hb := h theOffer [] (5 : Nat)
+  nomatch hb
+
+def handoffsFrom : List Entry → List Entry → List (Nat × Nat)
+  | _, [] => []
+  | r, Entry.acks a k :: es => (holder r k).toList.map (fun x => (x, a)) ++ handoffsFrom (r ++ [Entry.acks a k]) es
+  | r, Entry.arrives s :: es => handoffsFrom (r ++ [Entry.arrives s]) es
+  | r, Entry.says s :: es => handoffsFrom (r ++ [Entry.says s]) es
+  | r, Entry.marks s w t :: es => handoffsFrom (r ++ [Entry.marks s w t]) es
+  | r, Entry.releases s k t :: es => handoffsFrom (r ++ [Entry.releases s k t]) es
+
+def handoffs (r : List Entry) : List (Nat × Nat) := handoffsFrom [] r
+
+def gave (s : Nat) (hs : List (Nat × Nat)) : Nat := (hs.filter fun h => Nat.beq h.1 s).length
+def took (s : Nat) (hs : List (Nat × Nat)) : Nat := (hs.filter fun h => Nat.beq h.2 s).length
+def someoneGaveBack (hs : List (Nat × Nat)) : Bool :=
+  hs.any fun h => hs.any fun k => Nat.beq k.1 h.2 && Nat.beq k.2 h.1
+
+def theLoop : List Entry :=
+  moves [] [Entry.arrives 1, Entry.arrives 2, Entry.arrives 3, Entry.says 1, Entry.marks 1 4 none, Entry.acks 2 5,
+    Entry.releases 2 5 (some 3), Entry.acks 3 5, Entry.releases 3 5 (some 1), Entry.acks 1 5]
+def theLoopLetGo : List Entry := moves theLoop [Entry.releases 1 5 none]
+def theLoopHandoffs : List (Nat × Nat) := handoffs theLoop
+
+#guard theLoop.length == 10
+#guard theLoopHandoffs == [(1, 2), (2, 3), (3, 1)]
+#guard someoneGaveBack theLoopHandoffs == false
+#guard gave 1 theLoopHandoffs == took 1 theLoopHandoffs
+#guard gave 2 theLoopHandoffs == took 2 theLoopHandoffs
+#guard gave 3 theLoopHandoffs == took 3 theLoopHandoffs
+#guard restsOn theLoop 2 == true
+#guard restsOn theLoop 3 == true
+#guard restsOn theLoop 1 == false
+#guard restsOn theLoopLetGo 1 == true
+#guard restsOn theDay 1 == true
+#guard restsOn theDay 2 == false
+#guard restsOn theDayWithdrawn 2 == true
+#guard admit theLoopLetGo (Entry.acks 2 5) == false
+#guard admit theLoopLetGo (Entry.releases 1 5 (some 2)) == false
 
 end EveryoneIsHere

@@ -11,7 +11,7 @@ grown/assays/counter.lean	72b9c53775807e30
 grown/assays/cycle.lean	7f0364b2bd694098
 grown/assays/eih.lean	15a8e142dc13d6e1
 grown/assays/everyone.lean	592aea676ba2e661
-grown/assays/everyoneishere.lean	33cfa3b79dd5bffe
+grown/assays/everyoneishere.lean	f4518918f824fdd2
 grown/assays/grover.lean	a0135af9cfbb0fbf
 grown/assays/halt.lean	22ae9119cccf1109
 grown/assays/here.lean	a7922d2a684e4eed
@@ -23,3 +23,5 @@ grown/assays/ledger.lean	22590365b7f4fd36
 grown/assays/game.lean	4d0a8f73f91e4307
 grown/assays/relay.lean	a63a5145ded36617
 grown/Inert.lean	230bacd51a47c648
+grown/assays/inert.lean	695e333c40c76dbc
+grown/assays/reactive.lean	e66d08a8fb16e169
