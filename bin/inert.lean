@@ -10,7 +10,14 @@ what is asked of the graph, each a reading of these lines and nothing more:
                      seat still at rest after it? (Inert.inert at the seat's home, one step at a time; that one step at
                      every resting state is every word is Inert.what_rests_at_every_step_is_inert)
   rest, of an end    for every tape, every end the kernel reads balanced, every admitted move: is any move taken on
-                     the end, and does the end read the same after?
+                     the end, and does the end read the same after? one answer is not a witness but the boundary
+                     between two layers, and is reported as that: an end balanced by an answer and never acked, the
+                     ack of the seat it reaches for admitted, and after it the end held by that seat, acked, and
+                     balanced as it was. balance is a reading ("Computed, never stored, and nothing in the kernel
+                     depends on it", everyoneishere's model.md, "Measure: the readings"), so the kernel is right not
+                     to refuse that ack: the holding moves and no reading of rest does. anything else on an end at
+                     rest is a witness: a move on an end let go, a release of a balanced end, an ack after which
+                     the end reads open or let go or reaches elsewhere, another's move that rereads it
   the squares        wherever the vectors hold both tapes one move on: do two admitted moves pass each other (each
                      still admitted after the other, the same readings either way, the two new places renumbered)?
                      the candidate was that inert is central, commuting with everything; a move that does not pass
@@ -243,6 +250,7 @@ structure Reading where
   endAsked : Nat := 0
   endsAtRest : Nat := 0
   endStirred : Seens := {}
+  boundary : Seens := {}
   squares : Nat := 0
   passed : Seens := {}
   reactions : Seens := {}
@@ -303,7 +311,18 @@ def readFile (path : String) : IO Reading := do
           x := { x with endAsked := x.endAsked + 1 }
           let taken := endOf m == some e.n
           let reread := changed.find? (·.n == e.n)
-          if taken || reread.isSome then
+          let layered := match m, reread with
+            | .acks s k, some now =>
+                k == e.n && !e.letGo && !e.acked && now.holder == s && now.acked && !now.letGo && !now.isOpen &&
+                  now.toward == e.toward
+            | _, _ => false
+          if layered then
+            x := { x with boundary := x.boundary.note "an end balanced by an answer, never acked · the ack of the seat it reaches for is admitted, and moves the holding and no balance" size v.id fun _ =>
+              s!"{sayTape v.entries}; the end stands {sayEnd e}; then {m.say}" ++
+                (match reread with
+                 | some now => s!", and it stands {sayEnd now}"
+                 | none => "") }
+          else if taken || reread.isSome then
             let what := (if taken then s!"{kindOf m} admitted on it" else s!"another's {kindOf m}") ++
               (if reread.isSome then ", and it reads differently after" else ", and it reads the same after")
             x := { x with endStirred := x.endStirred.note s!"an end at rest ({howBalanced e}) · {what}" size v.id fun _ =>
@@ -432,7 +451,10 @@ def Reading.print (x : Reading) : IO Unit := do
   printSeens x.seatStirred "  REACTS  "
   IO.println ""
   IO.println "rest, of an end: an end the kernel reads balanced, and any admitted move"
-  IO.println s!"  asked {x.endAsked} times ({x.endsAtRest} ends at rest on their tapes, each against every admitted move there); a move was taken on the end, or it read differently after: {x.endStirred.total}"
+  IO.println s!"  asked {x.endAsked} times ({x.endsAtRest} ends at rest on their tapes, each against every admitted move there); a move was taken on the end, or it read differently after: {x.endStirred.total + x.boundary.total}"
+  IO.println s!"  of those, at the boundary between the layers (balance is a reading, and the kernel does not consult it; never a witness): {x.boundary.total}"
+  printSeens x.boundary "  BOUNDARY  "
+  IO.println s!"  and off it (a witness): {x.endStirred.total}"
   printSeens x.endStirred "  REACTS  "
   IO.println ""
   IO.println "the squares: two admitted moves from one tape, where the vectors hold both tapes one move on"
@@ -463,7 +485,8 @@ def Reading.print (x : Reading) : IO Unit := do
   printSeens x.pageStirred "    "
   IO.println ""
   if x.witnesses == 0 then
-    IO.println s!"READING {x.path}: no reaction found off an open end, and no seat or end at rest stirred, on these {x.tapes} tapes, as of this run"
+    IO.println (s!"READING {x.path}: no reaction found off an open end, and no seat or end at rest stirred, on these {x.tapes} tapes, as of this run" ++
+      (if x.boundary.total > 0 then s!"; {x.boundary.total} at the boundary between the layers (an answered end, acked later), which the kernel allows" else ""))
   else
     if x.reactions_ > 0 then
       IO.println s!"READING {x.path}: REACTIVE — {x.reactions_} witnesses in {x.seatStirred.size + x.endStirred.size + x.offOpen.size} classes, each with its shortest tape above"
@@ -554,7 +577,9 @@ def main (args : List String) : IO UInt32 := do
       x.print
       let found := x.witnesses
       if want == "hold" then
-        if found == 0 then verdicts := verdicts.push s!"  {path}: no reaction found on {x.tapes} tapes"
+        if found == 0 then
+          verdicts := verdicts.push (s!"  {path}: no reaction found on {x.tapes} tapes" ++
+            (if x.boundary.total > 0 then s!"; {x.boundary.total} at the boundary between the layers" else ""))
         else
           bad := bad + 1
           if x.reactions_ > 0 then verdicts := verdicts.push s!"  {path}: REACTIVE, {x.reactions_} witnesses"

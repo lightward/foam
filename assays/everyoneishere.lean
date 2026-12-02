@@ -899,9 +899,10 @@ def kernel : Machine Entry (List Entry) := ⟨List Entry, [], move, fun r => r�
 -- where the step rests. the product's own word for the inert state is rest: a seat is at rest when it holds nothing
 -- open (lib/everyoneishere/room/ends.rb in everyoneishere: "nothing becomes yours because someone pointed at you").
 -- so the environment of a seat is every move by another seat, and its face is its home, what it holds open: a seat at
--- rest is inert there (Inert.inert), no word of the others' is heard. an end at rest is inert to everyone, its own
--- holder included: no move takes it, and every reading of it stands. what an answer balances is not carried here (the
--- assay has no `answers` entry): rest below is rest by letting go, and an end balanced by an answer reads open
+-- rest is inert there (Inert.inert), no word of the others' is heard: custody is the kernel's, and that holds at the
+-- kernel's layer. of an end, what the kernel itself keeps still is the end let go: no move takes it, and every reading
+-- of it stands, its own holder included. an end balanced by an answer is another layer's, said further down, where
+-- `balanced` stands (the assay has no `answers` entry, and at the kernel's face such an end reads open)
 
 theorem the_moves_are_the_kernels_park : ∀ (es r : List Entry), moves r es = park kernel r es
   | [], _ => rfl
@@ -1033,7 +1034,7 @@ def standing (r : List Entry) (n : Nat) : (Option Nat × Option Nat) × (Bool ×
 
 def endFace (n : Nat) : Face := ⟨List Entry, Unit, (Option Nat × Option Nat) × (Bool × Bool), fun r _ => standing r n⟩
 
-def endAtRest (r : List Entry) (n : Nat) : Prop := (∃ d, entryAt r n = some d) ∧ letGo r n = true
+def endLetGo (r : List Entry) (n : Nat) : Prop := (∃ d, entryAt r n = some d) ∧ letGo r n = true
 
 theorem an_entry_that_does_not_touch_an_end_leaves_it (n j : Nat) (e : Entry) (x p : Option Nat) (a g : Bool)
     (off : touches n j e = false) :
@@ -1082,7 +1083,7 @@ theorem an_entry_that_does_not_touch_an_end_leaves_it (n j : Nat) (e : Entry) (x
             rw [off']
             rfl
 
-theorem no_admitted_move_touches_an_end_at_rest (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
+theorem no_admitted_move_touches_an_end_let_go (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
     (made : entryAt r n = some d) (done : letGo r n = true) (ok : admit r e = true) :
     touches n (1 + r.length) e = false := by
   cases e with
@@ -1111,14 +1112,14 @@ theorem no_admitted_move_touches_an_end_at_rest (r : List Entry) (e : Entry) (n 
           rw [Nat.eq_of_beq_eq_true hb, no_release_moves_a_let_go_end r h n t done] at ok
           cases ok
 
-theorem an_end_at_rest_stands_at_a_move (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
+theorem an_end_let_go_stands_at_a_move (r : List Entry) (e : Entry) (n : Nat) (d : Entry)
     (made : entryAt r n = some d) (done : letGo r n = true) : standing (move r e) n = standing r n := by
   show standing (keepIf (admit r e) (r ++ [e]) r) n = standing r n
   cases ha : admit r e with
   | false => rfl
   | true =>
       have ⟨h1, h2, h3, h4⟩ := an_entry_that_does_not_touch_an_end_leaves_it n (1 + r.length) e (holder r n)
-        (toward r n) (acked r n) (letGo r n) (no_admitted_move_touches_an_end_at_rest r e n d made done ha)
+        (toward r n) (acked r n) (letGo r n) (no_admitted_move_touches_an_end_let_go r e n d made done ha)
       show ((holderGo n (r ++ [e]) 1 none, readGo (stepToward n) (r ++ [e]) 1 none),
         (readGo (stepAcked n) (r ++ [e]) 1 false, readGo (stepLetGo n) (r ++ [e]) 1 false)) = standing r n
       rw [the_holder_reads_the_last_entry n r 1 none e, a_reading_reads_the_last_entry (stepToward n) r 1 none e,
@@ -1129,20 +1130,82 @@ theorem an_end_at_rest_stands_at_a_move (r : List Entry) (e : Entry) (n : Nat) (
       rw [h1, h2, h3, h4]
       rfl
 
-theorem an_end_at_rest_is_inert (r : List Entry) (n : Nat) (rest : endAtRest r n) :
+theorem an_end_let_go_is_inert (r : List Entry) (n : Nat) (rest : endLetGo r n) :
     inert (endFace n) kernel (fun r => r) (fun _ => true) r :=
-  what_rests_at_every_step_is_inert (endFace n) kernel (fun r => r) (fun _ => true) (fun r => endAtRest r n)
+  what_rests_at_every_step_is_inert (endFace n) kernel (fun r => r) (fun _ => true) (fun r => endLetGo r n)
     (fun r e hr _ => hr.1.elim fun d made =>
       ⟨⟨d, a_move_keeps_the_entries r e n d made⟩, a_let_go_end_stays_let_go_at_a_move r e n d made hr.2⟩)
-    (fun r e hr _ _ => hr.1.elim fun d made => an_end_at_rest_stands_at_a_move r e n d made hr.2)
+    (fun r e hr _ _ => hr.1.elim fun d made => an_end_let_go_stands_at_a_move r e n d made hr.2)
     r rest
 
-theorem no_move_takes_an_end_at_rest (r : List Entry) (n : Nat) (rest : endAtRest r n) (es : List Entry)
+theorem no_move_takes_an_end_let_go (r : List Entry) (n : Nat) (rest : endLetGo r n) (es : List Entry)
     (h : Nat) (t : Option Nat) :
     admit (moves r es) (Entry.acks h n) = false ∧ admit (moves r es) (Entry.releases h n t) = false :=
   rest.1.elim fun d made =>
     ⟨no_ack_takes_a_let_go_end (moves r es) h n (a_let_go_end_stays_let_go n d es r made rest.2),
      no_release_moves_a_let_go_end (moves r es) h n t (a_let_go_end_stays_let_go n d es r made rest.2)⟩
+
+-- the reading (2026-12-02, later): an end at rest is two things, at two layers. everyoneishere's model.md, "Measure:
+-- the readings", says which: "**Open, balanced.** An end is balanced when it's answered (or, if it carries an amount,
+-- paid in full), or when it's let go. Computed, never stored, and nothing in the kernel depends on it." so balance is
+-- a reading, and the kernel does not consult it. where an end is let go the two layers coincide, and the kernel's own
+-- fact is above (`an_end_let_go_is_inert`). where an end is balanced by an answer they do not: it reads balanced, and
+-- goes on reading balanced whatever is done, and the kernel still admits the ack of the seat it reaches for, which
+-- moves the holding and no balance. the kernel is right to: to anyone reading the end, an ack on what is already at
+-- rest is closer to new inquiry than to an ack, and that is a reading's or a frame's to say. the assay has no
+-- `answers` entry, so that an end was answered is carried here as a bit from outside, which is what it is to the
+-- kernel; over words of these five entries the bit cannot move (that answers only accumulate is the product's, read
+-- in lib/everyoneishere/room.rb, and not proved here). theAsk is the tape only a file can carry
+-- (file/answered-unacked/toward-2 in the product's vectors), up to its answer
+
+def balanced (answered : Bool) (r : List Entry) (n : Nat) : Bool := answered || letGo r n
+
+def balanceFace (answered : Bool) (n : Nat) : Face := ⟨List Entry, Unit, Bool, fun r _ => balanced answered r n⟩
+
+theorem what_reads_balanced_reads_balanced_whatever_is_done (answered : Bool) (r : List Entry) (n : Nat) (d : Entry)
+    (made : entryAt r n = some d) (even : balanced answered r n = true) :
+    inert (balanceFace answered n) kernel (fun r => r) (fun _ => true) r := by
+  intro w _ _
+  show balanced answered (park kernel r w) n = balanced answered r n
+  rw [← the_moves_are_the_kernels_park w r, even]
+  cases answered with
+  | true => rfl
+  | false => exact a_let_go_end_stays_let_go n d w r made even
+
+theorem a_later_ack_moves_the_holding_and_no_balance (answered : Bool) (r : List Entry) (h n : Nat)
+    (ok : admit r (Entry.acks h n) = true) :
+    holder (move r (Entry.acks h n)) n = some h ∧
+      balanced answered (move r (Entry.acks h n)) n = balanced answered r n := by
+  rw [an_admitted_move_is_appended r (Entry.acks h n) ok]
+  refine ⟨?_, ?_⟩
+  · show holderGo n (r ++ [Entry.acks h n]) 1 none = some h
+    rw [the_holder_reads_the_last_entry n r 1 none (Entry.acks h n)]
+    show either (Nat.beq n n) (some h) (holderGo n r 1 none) = some h
+    rw [a_number_is_its_own n]
+    rfl
+  · show (answered || readGo (stepLetGo n) (r ++ [Entry.acks h n]) 1 false) = (answered || letGo r n)
+    rw [a_reading_reads_the_last_entry (stepLetGo n) r 1 false (Entry.acks h n)]
+    rfl
+
+def theAsk : List Entry :=
+  moves [] [Entry.arrives 1, Entry.arrives 2, Entry.arrives 3, Entry.says 1, Entry.says 2, Entry.marks 1 4 (some 2)]
+def theAskTaken : List Entry := moves theAsk [Entry.acks 2 6]
+def theAskReadsBalanced : Bool := balanced true theAsk 6
+def theAskTakenReadsBalanced : Bool := balanced true theAskTaken 6
+
+#guard holder theAsk 6 == some 1
+#guard acked theAsk 6 == false
+#guard theAskReadsBalanced == true
+#guard admit theAsk (Entry.acks 2 6) == true
+#guard admit theAsk (Entry.acks 3 6) == false
+#guard holder theAskTaken 6 == some 2
+#guard acked theAskTaken 6 == true
+#guard theAskTakenReadsBalanced == true
+
+theorem what_an_answer_balances_the_kernel_still_moves :
+    ¬ inert (endFace 6) kernel (fun r => r) (fun _ => true) theAsk :=
+  fun h => nomatch congrArg (fun x : (Option Nat × Option Nat) × (Bool × Bool) => heldBy 1 x.1.1)
+    (h [Entry.acks 2 6] rfl ())
 
 theorem a_seat_at_rest_in_two_rooms_is_at_rest_where_they_meet (r r' : List Entry) (s : Nat)
     (rest : atRest r s) (rest' : atRest r' s) :

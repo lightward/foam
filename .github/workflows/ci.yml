@@ -56,6 +56,8 @@ jobs:
       - name: the treaty in SQL (the shadow loads into Postgres; the assay's rows replay as queries)
         run: |
           bin/counter treaty assays/cycle.lean
+      - name: "the product's kernel, read for inertness (its own vectors: no seat at rest left holding by another's move, no end at rest moved off the boundary between the kernel and its readings, no reaction off an open end; and the reactive room, which must be caught)"
+        run: bin/counter inert
       - name: "the pins (every artifact against the pins committed beside the germs — identical, or red: a pin moves in the same commit as its cause, bin/counter pin --set)"
         run: bin/counter pin
       - name: the memo, saved (the cache is immutable per key, so every run saves under its own and the next restores the latest by prefix)

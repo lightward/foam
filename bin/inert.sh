@@ -10,7 +10,11 @@
 # moves it admits, and its own readings, every end as it stands and the seats at rest, on the tape and after each
 # admitted move. this asks of the graph they describe: is a seat at rest stirred by another seat's move; is an end at
 # rest moved, or read differently, by any move; and do two admitted moves fail to pass each other anywhere but on one
-# open end. where so, the witnesses, each class with its shortest tape. the product's readings are also held to the
+# open end. where so, the witnesses, each class with its shortest tape. one thing found on an end at rest is no
+# witness: an end balanced by an answer and never acked, taken later by the ack of the seat it reaches for. balance is
+# a reading and the kernel does not consult it (everyoneishere's model.md, "Measure: the readings": "Computed, never
+# stored, and nothing in the kernel depends on it"), so that ack is the kernel's to allow; it is printed as the
+# boundary between the two layers, counted, and exits 0. the product's readings are also held to the
 # assay's own (the theorems in assays/everyoneishere.lean speak of the assay's `restsOn`; this is where that meets the
 # kernel's word), and what an answer balances, which the assay has no entry for, is counted as the gap.
 #

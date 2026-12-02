@@ -62,8 +62,10 @@
 #     the capability graph a set of vectors describes, read for inertness by the kernel's own readings:
 #     is a seat at rest ever left holding by another seat's move; is an end at rest ever moved or read
 #     differently; do two admitted moves fail to pass each other anywhere but on one open end. each
-#     class of witness with its shortest tape. default: the product's vectors, and the reactive room's
-#     (assays/reactive.lean, rewritten from its defs), which must be caught. a reading, never a proof
+#     class of witness with its shortest tape. an answered end acked later is the boundary between the
+#     kernel and its readings, reported and never a witness. default: the product's vectors, and the
+#     reactive room's (assays/reactive.lean, rewritten from its defs), which must be caught: exit 1 on
+#     any witness, or if the reactive room is not caught. a reading, never a proof
 #   bin/counter pin [--set] [grown/*.lean]
 #     the artifacts by fingerprint against the pins committed beside the germs: identical
 #     or moved; --set pins them. anchor the end so the means can float
