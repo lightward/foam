@@ -210,7 +210,9 @@ def classOf (p : List Said) (r : List Entry) : Said → String
   | .answers _ _ _ _ => "answers"
 
 /-- the three choices the assay made when it gained `releases`, each isolated: the candidates on which that one
-choice decides the assay's answer, every other check of the assay's passing -/
+choice decides, every other check of the assay's passing. the first is settled as the kernel has it (only the
+holder releases), so the toward is kept apart from one seat, the releaser; the marker who doesn't hold is
+refused by who they are, wherever they point, and their three pointings stay as rows of the first choice -/
 def choiceOf (r : List Entry) : Said → Option String
   | .releases s n t =>
       match markerOf r n, holder r n with
@@ -220,8 +222,8 @@ def choiceOf (r : List Entry) : Said → Option String
             if t == some s then some "2 the toward kept apart · the holder points the end at itself"
             else some "1 who may release · the holder (pointing away, or letting go)"
           else if m == s then
-            if t == some s then some "2 the toward kept apart · the marker, not holding, points the end at itself"
-            else if t == some x then some "2 the toward kept apart · the marker, not holding, points the end at its holder"
+            if t == some s then some "1 who may release · the marker, not holding, pointing the end at itself"
+            else if t == some x then some "1 who may release · the marker, not holding, pointing the end at its holder"
             else some "1 who may release · the marker, not holding (pointing away from both, or letting go)"
           else some "1 who may release · a seat here that neither marked nor holds it"
       | _, _ => none
@@ -287,6 +289,22 @@ def firstRefused (r : List Entry) : Option Nat :=
     | some e => !admit (r.take i) e
     | none => false
 
+/-- the days the assay names, by the names the vectors carry: a `treaty/NAME` tape with a name here is held to the
+assay's own def, so a day the assay rewrites and the product's script doesn't follow is said, not passed over -/
+def namedDays : List (String × List Entry) :=
+  [("empty", []), ("theDay", theDay), ("theDayReleased", theDayReleased), ("thePassTaken", thePassTaken),
+   ("thePassAwaited", thePassAwaited), ("theDayWithdrawn", theDayWithdrawn), ("theWithdrawnAsked", theWithdrawnAsked),
+   ("worldRoom", worldRoom), ("worldAfterOneTick", ticked 1 worldRoom), ("worldAfterTwoTicks", ticked 2 worldRoom)]
+
+def sayEntry : Entry → String
+  | Entry.arrives s => s!"s{s} arrives"
+  | Entry.says s => s!"s{s} says"
+  | Entry.marks s w (some t) => s!"s{s} marks #{w} toward s{t}"
+  | Entry.marks s w none => s!"s{s} marks #{w} toward no one"
+  | Entry.acks s n => s!"s{s} acks #{n}"
+  | Entry.releases s n (some t) => s!"s{s} releases #{n} toward s{t}"
+  | Entry.releases s n none => s!"s{s} lets #{n} go"
+
 def expectedFormat : String := "everyoneishere-capabilities/1"
 
 def main (args : List String) : IO UInt32 := do
@@ -313,6 +331,8 @@ def main (args : List String) : IO UInt32 := do
   let mut replays : Array String := #[]
   let mut scripts := 0
   let mut scriptsParted : Array String := #[]
+  let mut named := 0
+  let mut namedParted : Array String := #[]
   let mut rows : Array String := #[]
   let mut broken : Array String := #[]
   for line in lines.drop 1 do
@@ -369,14 +389,16 @@ def main (args : List String) : IO UInt32 := do
           scriptsParted := scriptsParted.push
             (s!"{v.id}: the script is {numbered Said.say script}\n" ++
              s!"      the product's tape:  {sayTape v.tape}\n" ++
-             s!"      the assay's tape:    {numbered (fun (e : Entry) => match e with
-                | Entry.arrives s => s!"s{s} arrives"
-                | Entry.says s => s!"s{s} says"
-                | Entry.marks s w (some t) => s!"s{s} marks #{w} toward s{t}"
-                | Entry.marks s w none => s!"s{s} marks #{w} toward no one"
-                | Entry.acks s n => s!"s{s} acks #{n}"
-                | Entry.releases s n (some t) => s!"s{s} releases #{n} toward s{t}"
-                | Entry.releases s n none => s!"s{s} lets #{n} go") played}")
+             s!"      the assay's tape:    {numbered sayEntry played}")
+    match namedDays.lookup ((v.id.splitOn "/").getLastD "") with
+    | some day =>
+        if v.id.startsWith "treaty/" then
+          named := named + 1
+          if !(day == r) then
+            namedParted := namedParted.push
+              (s!"{v.id}: the product's tape:   {sayTape v.tape}\n" ++
+               s!"      the assay's own def:  {numbered sayEntry day}")
+    | none => pure ()
   let strata := ["answer-free tapes", "tapes with answers"]
   let seed := (header.getObjVal? "seed").toOption.map toString |>.getD "?"
   IO.println "the capability diff: EveryoneIsHere.admit, asked what everyoneishere's kernel was asked"
@@ -397,14 +419,18 @@ def main (args : List String) : IO UInt32 := do
   for r in replays do IO.println s!"  {r}"
   IO.println s!"scripts: of {scripts} named days played from the empty room on both sides, {scripts - scriptsParted.size} leave the same tape"
   for s in scriptsParted do IO.println s!"  {s}"
+  IO.println s!"named: of {named} of those days the assay names as its own defs, {named - namedParted.size} are the product's tape, entry for entry"
+  for s in namedParted do IO.println s!"  {s}"
   let free := sorted (byClass.getD "answer-free tapes" {})
   printTable "every release of an end, on answer-free tapes, by how the end stands, who releases, and where it points"
     "class" (free.filter fun kv => kv.1.startsWith "releases · an end")
   printTable "every ack of an end, on answer-free tapes, by how the end stands, whom it reaches for, and who acks"
     "class" (free.filter fun kv => kv.1.startsWith "acks · an end")
-  printTable "the three choices made with `releases`, each where it alone decides the assay's answer (answer-free tapes, ends not let go)"
+  printTable "the three choices made with `releases`, each where it alone decides (answer-free tapes, ends not let go)"
     "choice" (sorted choices)
   IO.println ""
+  let partedFree := ((sorted (byKind.getD "answer-free tapes" {})).foldl (fun n kv => n + kv.2.parted) 0)
+  IO.println s!"answer-free tapes: {if partedFree == 0 then "nothing parted" else s!"{partedFree} moves parted"}"
   if parted == 0 then
     IO.println "nothing parted"
   else
@@ -425,7 +451,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println ""
     IO.println s!"every row that parted ({rows.size}):"
     for r in rows do IO.println s!"  {r}"
-  return (if parted == 0 && broken.isEmpty && scriptsParted.isEmpty && replays.isEmpty then 0 else 1)
+  return (if parted == 0 && broken.isEmpty && scriptsParted.isEmpty && namedParted.isEmpty && replays.isEmpty then 0 else 1)
 
 end EveryoneIsHere.Capability
 

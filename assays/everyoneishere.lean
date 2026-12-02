@@ -109,12 +109,12 @@ def apart : Option Nat → Nat → Bool
   | some t, h => !Nat.beq t h
   | none, _ => true
 
-def mayRelease (m h : Nat) (t : Option Nat) : Option Nat → Bool
-  | some x => (Nat.beq m h || Nat.beq x h) && (apart t h && apart t x)
+def mayRelease (h : Nat) (t : Option Nat) : Option Nat → Bool
+  | some x => Nat.beq x h && apart t h
   | none => false
 
 def releasable (r : List Entry) (h n : Nat) (t : Option Nat) : Option Entry → Bool
-  | some (Entry.marks m _ _) => seated r h && (!letGo r n && mayRelease m h t (holder r n))
+  | some (Entry.marks _ _ _) => seated r h && (!letGo r n && mayRelease h t (holder r n))
   | some (Entry.arrives _) => false
   | some (Entry.says _) => false
   | some (Entry.acks _ _) => false
@@ -313,13 +313,17 @@ theorem holding_neither_appears_nor_vanishes_between_makings (r : List Entry) (e
 -- seat is a pass: the end stays open, un-acked and pointed, the holder before stays recorded, and only the seat
 -- pointed to may ack it, holding it once it does. a bare release lets the end go: its holder stays recorded and no
 -- later ack takes it. so no release moves the holder, and the custody law above stands as it stood; what a release
--- ends is the ack (a pass) or the end's openness (a bare release), and each has its own reading beside the holder's
+-- ends is the ack (a pass) or the end's openness (a bare release), and each has its own reading beside the holder's.
+-- who may release (the same day, later, after the kernel and this assay were asked the same moves and parted on one):
+-- the holder, and only the holder. once taken, an end is the taker's until they release it toward someone; no one
+-- takes it from them, the one who marked it included. so the toward is kept apart from one seat, the releaser, who is
+-- the holder; and a withdrawal is the holder's to make: on theDay the marker's is refused, and the taker's lets it go
 
 def theDayReleased : List Entry := moves theDay [Entry.releases 2 4 (some 1)]
 def thePassTaken : List Entry := moves theDayReleased [Entry.acks 2 4, Entry.acks 1 4, Entry.acks 1 4]
 def thePassAwaited : List Entry :=
   moves theDay [Entry.releases 2 4 (some 9), Entry.acks 9 4, Entry.arrives 9, Entry.acks 1 4, Entry.acks 9 4]
-def theDayWithdrawn : List Entry := moves theDay [Entry.releases 1 4 none]
+def theDayWithdrawn : List Entry := moves theDay [Entry.releases 1 4 none, Entry.releases 2 4 none]
 def theWithdrawnAsked : List Entry :=
   moves theDayWithdrawn [Entry.acks 1 4, Entry.acks 2 4, Entry.releases 2 4 (some 1), Entry.releases 1 4 none]
 
@@ -328,6 +332,13 @@ def theWithdrawnAsked : List Entry :=
 #guard admit theDay (Entry.releases 2 4 (some 2)) == false
 #guard admit theDay (Entry.releases 1 4 (some 2)) == false
 #guard admit theDay (Entry.releases 1 4 (some 1)) == false
+#guard admit theDay (Entry.releases 1 4 (some 3)) == false
+#guard admit theDay (Entry.releases 1 4 none) == false
+#guard admit theDay (Entry.releases 2 4 none) == true
+#guard admit theDayReleased (Entry.releases 1 4 none) == false
+#guard admit theDayReleased (Entry.releases 2 4 (some 3)) == true
+#guard admit thePassTaken (Entry.releases 1 4 none) == true
+#guard admit thePassTaken (Entry.releases 2 4 none) == false
 #guard theDayReleased.length == 6
 #guard holder theDayReleased 4 == some 2
 #guard acked theDayReleased 4 == false
@@ -343,7 +354,13 @@ def theWithdrawnAsked : List Entry :=
 #guard theDayWithdrawn.length == 6
 #guard letGo theDayWithdrawn 4 == true
 #guard holder theDayWithdrawn 4 == some 2
+#guard admit theDayWithdrawn (Entry.acks 1 4) == false
+#guard admit theDayWithdrawn (Entry.acks 2 4) == false
+#guard admit theDayWithdrawn (Entry.releases 2 4 (some 1)) == false
+#guard admit theDayWithdrawn (Entry.releases 1 4 none) == false
 #guard theWithdrawnAsked.length == 6
+#guard letGo theWithdrawnAsked 4 == true
+#guard holder theWithdrawnAsked 4 == some 2
 #guard heldCount theDayReleased == markCount theDayReleased
 #guard heldCount thePassTaken == markCount thePassTaken
 #guard heldCount theDayWithdrawn == markCount theDayWithdrawn
@@ -441,8 +458,8 @@ theorem an_admitted_release_is_of_an_open_end_and_points_away (r : List Entry) (
       | acks _ _ => cases ok'
       | releases _ _ _ => cases ok'
       | marks m w u =>
-          have rest : (!letGo r n && mayRelease m s t (holder r n)) = true := the_second_of_two ok'
-          have may : mayRelease m s t (holder r n) = true := the_second_of_two rest
+          have rest : (!letGo r n && mayRelease s t (holder r n)) = true := the_second_of_two ok'
+          have may : mayRelease s t (holder r n) = true := the_second_of_two rest
           have opn : (!letGo r n) = true := the_first_of_two rest
           refine ⟨⟨m, w, u, rfl⟩, ?_, ?_⟩
           · cases hg : letGo r n with
@@ -452,8 +469,50 @@ theorem an_admitted_release_is_of_an_open_end_and_points_away (r : List Entry) (
             | none => rw [hx] at may; cases may
             | some x =>
                 rw [hx] at may
-                have both : (apart t s && apart t x) = true := the_second_of_two may
-                exact ⟨x, rfl, the_second_of_two both, the_first_of_two both⟩
+                have both : (Nat.beq x s && apart t s) = true := may
+                have xs : x = s := Nat.eq_of_beq_eq_true (the_first_of_two both)
+                rw [xs]
+                exact ⟨s, rfl, the_second_of_two both, the_second_of_two both⟩
+
+theorem only_the_holder_releases (r : List Entry) (s n : Nat) (t : Option Nat)
+    (ok : admit r (Entry.releases s n t) = true) : holder r n = some s := by
+  have ok' : releasable r s n t (entryAt r n) = true := ok
+  cases hd : entryAt r n with
+  | none => rw [hd] at ok'; cases ok'
+  | some d =>
+      rw [hd] at ok'
+      cases d with
+      | arrives _ => cases ok'
+      | says _ => cases ok'
+      | acks _ _ => cases ok'
+      | releases _ _ _ => cases ok'
+      | marks m w u =>
+          have may : mayRelease s t (holder r n) = true := the_second_of_two (the_second_of_two ok')
+          cases hx : holder r n with
+          | none => rw [hx] at may; cases may
+          | some x =>
+              rw [hx] at may
+              have both : (Nat.beq x s && apart t s) = true := may
+              rw [Nat.eq_of_beq_eq_true (the_first_of_two both)]
+
+theorem no_one_releases_what_another_holds (r : List Entry) (s n x : Nat) (t : Option Nat)
+    (held : holder r n = some x) (other : x ≠ s) : admit r (Entry.releases s n t) = false := by
+  cases ha : admit r (Entry.releases s n t) with
+  | false => rfl
+  | true =>
+      have same : some x = some s := held.symm.trans (only_the_holder_releases r s n t ha)
+      exact absurd (Option.some.inj same) other
+
+theorem the_holder_releases_an_open_end_pointing_away (r : List Entry) (s n m w : Nat) (u t : Option Nat)
+    (here : seated r s = true) (made : entryAt r n = some (Entry.marks m w u)) (opn : letGo r n = false)
+    (held : holder r n = some s) (away : apart t s = true) : admit r (Entry.releases s n t) = true := by
+  show releasable r s n t (entryAt r n) = true
+  rw [made]
+  show (seated r s && (!letGo r n && mayRelease s t (holder r n))) = true
+  rw [here, opn, held]
+  show (true && (!false && (Nat.beq s s && apart t s))) = true
+  rw [a_number_is_its_own s, away]
+  rfl
 
 theorem the_one_pointed_to_does_not_hold_by_the_pointing (r : List Entry) (s n t : Nat)
     (ok : admit r (Entry.releases s n (some t)) = true) :
@@ -545,7 +604,7 @@ theorem no_release_moves_a_let_go_end (r : List Entry) (s n : Nat) (t : Option N
       | acks _ _ => rfl
       | releases _ _ _ => rfl
       | marks m _ _ =>
-          show (seated r s && (!letGo r n && mayRelease m s t (holder r n))) = false
+          show (seated r s && (!letGo r n && mayRelease s t (holder r n))) = false
           rw [done]
           cases seated r s <;> rfl
 
