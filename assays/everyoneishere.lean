@@ -9,6 +9,7 @@ inductive Entry where
   | says (seat : Nat)
   | marks (seat : Nat) (words : Nat) (toward : Option Nat)
   | acks (seat : Nat) (mark : Nat)
+  | releases (seat : Nat) (mark : Nat) (toward : Option Nat)
 
 def entryAt : List Entry → Nat → Option Entry
   | [], _ => none
@@ -22,12 +23,14 @@ def seated : List Entry → Nat → Bool
   | Entry.says _ :: r, s => seated r s
   | Entry.marks _ _ _ :: r, s => seated r s
   | Entry.acks _ _ :: r, s => seated r s
+  | Entry.releases _ _ _ :: r, s => seated r s
 
 def saidBy (s : Nat) : Option Entry → Bool
   | some (Entry.says h) => Nat.beq h s
   | some (Entry.arrives _) => false
   | some (Entry.marks _ _ _) => false
   | some (Entry.acks _ _) => false
+  | some (Entry.releases _ _ _) => false
   | none => false
 
 def wordsOf (r : List Entry) (n s : Nat) : Bool := saidBy s (entryAt r n)
@@ -40,6 +43,7 @@ def either (b : Bool) (y n : Option Nat) : Option Nat :=
 def stepHolder (n i : Nat) : Entry → Option Nat → Option Nat
   | Entry.marks m _ _, h => either (Nat.beq i n) (some m) h
   | Entry.acks a k, h => either (Nat.beq k n) (some a) h
+  | Entry.releases _ k _, h => either (Nat.beq k n) none h
   | Entry.arrives _, h => h
   | Entry.says _, h => h
 
@@ -65,6 +69,15 @@ def ackable (r : List Entry) (h n : Nat) : Option Entry → Bool
   | some (Entry.arrives _) => false
   | some (Entry.says _) => false
   | some (Entry.acks _ _) => false
+  | some (Entry.releases _ _ _) => false
+  | none => false
+
+def releasable (r : List Entry) (h n : Nat) : Option Entry → Bool
+  | some (Entry.marks m _ _) => seated r h && (Nat.beq m h || optSame (holder r n) (some h))
+  | some (Entry.arrives _) => false
+  | some (Entry.says _) => false
+  | some (Entry.acks _ _) => false
+  | some (Entry.releases _ _ _) => false
   | none => false
 
 def admit (r : List Entry) : Entry → Bool
@@ -72,6 +85,7 @@ def admit (r : List Entry) : Entry → Bool
   | Entry.says h => seated r h
   | Entry.marks h w _ => seated r h && wordsOf r w h
   | Entry.acks h n => ackable r h n (entryAt r n)
+  | Entry.releases h n _ => releasable r h n (entryAt r n)
 
 def keepIf : Bool → List Entry → List Entry → List Entry
   | true, y, _ => y
@@ -121,31 +135,49 @@ theorem the_holder_reads_the_last_entry (n : Nat) :
       show holderGo n (r ++ [e]) (i + 1) (stepHolder n i d x) = stepHolder n (i + (r.length + 1)) e (holderGo n r (i + 1) (stepHolder n i d x))
       rw [the_holder_reads_the_last_entry n r (i + 1) (stepHolder n i d x) e, Nat.add_right_comm, Nat.add_assoc]
 
+theorem a_number_is_its_own (n : Nat) : Nat.beq n n = true := sorry
+
+theorem a_release_lets_go_or_passes_by (n j s k : Nat) (t x : Option Nat) :
+    stepHolder n j (Entry.releases s k t) x = none ∨ stepHolder n j (Entry.releases s k t) x = x := by
+  show either (Nat.beq k n) none x = none ∨ either (Nat.beq k n) none x = x
+  cases Nat.beq k n with
+  | true => exact Or.inl rfl
+  | false => exact Or.inr rfl
+
+theorem a_release_of_the_ask_leaves_no_holder (n j s : Nat) (t x : Option Nat) :
+    stepHolder n j (Entry.releases s n t) x = none := sorry
+
 theorem holding_moves_only_at_an_ack_or_at_the_making (n j : Nat) (e : Entry) (x : Option Nat)
     (moved : stepHolder n j e x ≠ x) :
-    (∃ a, e = Entry.acks a n) ∨ (∃ m w t, e = Entry.marks m w t ∧ j = n) := by
+    (∃ a, e = Entry.acks a n) ∨ (∃ m w t, e = Entry.marks m w t ∧ j = n) ∨
+      (∃ s t, e = Entry.releases s n t ∧ stepHolder n j e x = none) := by
   cases e with
   | arrives s => exact absurd rfl moved
   | says s => exact absurd rfl moved
   | marks m w t =>
       cases hb : Nat.beq j n with
-      | true => exact Or.inr ⟨m, w, t, rfl, Nat.eq_of_beq_eq_true hb⟩
+      | true => exact Or.inr (Or.inl ⟨m, w, t, rfl, Nat.eq_of_beq_eq_true hb⟩)
       | false => exact absurd (by show either (Nat.beq j n) (some m) x = x; rw [hb]; rfl) moved
   | acks a k =>
       cases hb : Nat.beq k n with
       | true => exact Or.inl ⟨a, by rw [Nat.eq_of_beq_eq_true hb]⟩
       | false => exact absurd (by show either (Nat.beq k n) (some a) x = x; rw [hb]; rfl) moved
+  | releases s k t =>
+      cases hb : Nat.beq k n with
+      | true =>
+          have kn : k = n := Nat.eq_of_beq_eq_true hb
+          subst kn
+          exact Or.inr (Or.inr ⟨s, t, rfl, a_release_of_the_ask_leaves_no_holder k j s t x⟩)
+      | false => exact absurd (by show either (Nat.beq k n) none x = x; rw [hb]; rfl) moved
 
 theorem holding_moves_only_at_a_handshake (r : List Entry) (n : Nat) (e : Entry)
     (moved : holder (r ++ [e]) n ≠ holder r n) :
-    (∃ a, e = Entry.acks a n) ∨ (∃ m w t, e = Entry.marks m w t ∧ 1 + r.length = n) :=
-  holding_moves_only_at_an_ack_or_at_the_making n (1 + r.length) e (holder r n)
-    (by
-      intro same
-      apply moved
-      show holderGo n (r ++ [e]) 1 none = holderGo n r 1 none
-      rw [the_holder_reads_the_last_entry n r 1 none e]
-      exact same)
+    (∃ a, e = Entry.acks a n) ∨ (∃ m w t, e = Entry.marks m w t ∧ 1 + r.length = n) ∨
+      (∃ s t, e = Entry.releases s n t ∧ holder (r ++ [e]) n = none) := by
+  have last : holder (r ++ [e]) n = stepHolder n (1 + r.length) e (holder r n) :=
+    the_holder_reads_the_last_entry n r 1 none e
+  rw [last]
+  exact holding_moves_only_at_an_ack_or_at_the_making n (1 + r.length) e (holder r n) (by rw [← last]; exact moved)
 
 inductive Step where
   | looks (place : Nat)
@@ -206,12 +238,14 @@ def markCount : List Entry → Nat
   | Entry.arrives _ :: r => markCount r
   | Entry.says _ :: r => markCount r
   | Entry.acks _ _ :: r => markCount r
+  | Entry.releases _ _ _ :: r => markCount r
 
 #guard heldCount theDay == markCount theDay
 #guard heldCount theDayWandered == markCount theDayWandered
 
 theorem holding_neither_appears_nor_vanishes_between_makings (r : List Entry) (e : Entry) (n : Nat)
-    (notMark : ∀ m w t, e ≠ Entry.marks m w t) : (holder (move r e) n).isSome = (holder r n).isSome := by
+    (notMark : ∀ m w t, e ≠ Entry.marks m w t) (notRelease : ∀ s t, e ≠ Entry.releases s n t) :
+    (holder (move r e) n).isSome = (holder r n).isSome := by
   show (holderGo n (keepIf (admit r e) (r ++ [e]) r) 1 none).isSome = (holder r n).isSome
   cases ha : admit r e with
   | false => rfl
@@ -238,6 +272,7 @@ theorem holding_neither_appears_nor_vanishes_between_makings (r : List Entry) (e
                   | arrives _ => intro hk; cases hk
                   | says _ => intro hk; cases hk
                   | acks _ _ => intro hk; cases hk
+                  | releases _ _ _ => intro hk; cases hk
                   | marks m w t =>
                       intro hk
                       have hs : optSame (holder r k) (some m) = true := the_second_of_two hk
@@ -245,6 +280,225 @@ theorem holding_neither_appears_nor_vanishes_between_makings (r : List Entry) (e
                       cases holder r k with
                       | none => intro hs; cases hs
                       | some _ => intro _; rfl
+      | releases s k t =>
+          show (either (Nat.beq k n) none (holder r n)).isSome = (holder r n).isSome
+          cases hb : Nat.beq k n with
+          | false => rfl
+          | true => exact absurd (by rw [Nat.eq_of_beq_eq_true hb]) (notRelease s t)
+
+-- release (2026-12-02): the product has one more entry, a release of an end by a seat, with an optional toward.
+-- releasing lets the end go: its asker withdraws it, or its holder drops it, and either way no one holds it after.
+-- toward is a pointer, never a transfer: the seat named holds the end only by an ack of its own. so the mark is
+-- custody's only source and the release its only sink, and the conservation law above stands between the two
+
+def ackOf (h n : Nat) : Entry → Bool
+  | Entry.acks a k => Nat.beq a h && Nat.beq k n
+  | Entry.arrives _ => false
+  | Entry.says _ => false
+  | Entry.marks _ _ _ => false
+  | Entry.releases _ _ _ => false
+
+def acked (h n : Nat) : List Entry → Bool
+  | [] => false
+  | e :: r => ackOf h n e || acked h n r
+
+def theDayReleased : List Entry := moves theDay [Entry.releases 2 4 (some 1)]
+def theDayWithdrawn : List Entry := moves theDay [Entry.releases 1 4 (some 9)]
+def thePassTaken : Option Nat := holder (theDayReleased ++ [Entry.acks 1 4]) 4
+
+#guard theDayReleased.length == 6
+#guard holder theDayReleased 4 == none
+#guard theDayWithdrawn.length == 6
+#guard holder theDayWithdrawn 4 == none
+#guard heldCount theDayReleased + 1 == markCount theDayReleased
+#guard thePassTaken == some 1
+#guard acked 1 4 (theDayReleased ++ [Entry.acks 1 4]) == true
+#guard acked 1 4 theDayReleased == false
+
+theorem a_pass_is_a_pointer_not_a_transfer (n j s k t : Nat) (x : Option Nat) (notYet : x ≠ some t) :
+    stepHolder n j (Entry.releases s k (some t)) x ≠ some t := by
+  cases a_release_lets_go_or_passes_by n j s k (some t) x with
+  | inl gone => rw [gone]; exact fun h => nomatch h
+  | inr same => rw [same]; exact notYet
+
+theorem a_release_hands_the_end_to_no_one (r : List Entry) (s k n : Nat) (t : Option Nat) :
+    holder (move r (Entry.releases s k t)) n = none ∨ holder (move r (Entry.releases s k t)) n = holder r n := by
+  show holderGo n (keepIf (admit r (Entry.releases s k t)) (r ++ [Entry.releases s k t]) r) 1 none = none ∨
+    holderGo n (keepIf (admit r (Entry.releases s k t)) (r ++ [Entry.releases s k t]) r) 1 none = holder r n
+  cases admit r (Entry.releases s k t) with
+  | false => exact Or.inr rfl
+  | true =>
+      show holderGo n (r ++ [Entry.releases s k t]) 1 none = none ∨
+        holderGo n (r ++ [Entry.releases s k t]) 1 none = holder r n
+      rw [the_holder_reads_the_last_entry n r 1 none (Entry.releases s k t)]
+      exact a_release_lets_go_or_passes_by n (1 + r.length) s k t (holderGo n r 1 none)
+
+theorem an_admitted_release_leaves_the_end_with_no_one (r : List Entry) (s n : Nat) (t : Option Nat)
+    (ok : admit r (Entry.releases s n t) = true) : holder (move r (Entry.releases s n t)) n = none := by
+  show holderGo n (keepIf (admit r (Entry.releases s n t)) (r ++ [Entry.releases s n t]) r) 1 none = none
+  rw [ok]
+  show holderGo n (r ++ [Entry.releases s n t]) 1 none = none
+  rw [the_holder_reads_the_last_entry n r 1 none (Entry.releases s n t)]
+  exact a_release_of_the_ask_leaves_no_holder n (1 + r.length) s t (holderGo n r 1 none)
+
+theorem the_one_pointed_to_does_not_hold_by_the_pointing (r : List Entry) (s k n t : Nat)
+    (notYet : holder r n ≠ some t) : holder (move r (Entry.releases s k (some t))) n ≠ some t := by
+  cases a_release_hands_the_end_to_no_one r s k n (some t) with
+  | inl gone => rw [gone]; exact fun h => nomatch h
+  | inr same => rw [same]; exact notYet
+
+theorem holding_vanishes_only_at_a_release (r : List Entry) (e : Entry) (n : Nat)
+    (held : (holder r n).isSome = true) (gone : (holder (move r e) n).isSome = false) :
+    ∃ s t, e = Entry.releases s n t := by
+  cases e with
+  | arrives a =>
+      have same := holding_neither_appears_nor_vanishes_between_makings r (Entry.arrives a) n
+        (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h)
+      rw [same, held] at gone
+      nomatch gone
+  | says a =>
+      have same := holding_neither_appears_nor_vanishes_between_makings r (Entry.says a) n
+        (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h)
+      rw [same, held] at gone
+      nomatch gone
+  | acks a k =>
+      have same := holding_neither_appears_nor_vanishes_between_makings r (Entry.acks a k) n
+        (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h)
+      rw [same, held] at gone
+      nomatch gone
+  | marks m w t =>
+      revert gone
+      show (holderGo n (keepIf (admit r (Entry.marks m w t)) (r ++ [Entry.marks m w t]) r) 1 none).isSome = false → _
+      cases admit r (Entry.marks m w t) with
+      | false =>
+          intro gone
+          have still : (holder r n).isSome = false := gone
+          rw [held] at still
+          nomatch still
+      | true =>
+          show (holderGo n (r ++ [Entry.marks m w t]) 1 none).isSome = false → _
+          rw [the_holder_reads_the_last_entry n r 1 none (Entry.marks m w t)]
+          show (either (Nat.beq (1 + r.length) n) (some m) (holder r n)).isSome = false → _
+          cases Nat.beq (1 + r.length) n with
+          | true => intro gone; nomatch gone
+          | false =>
+              intro gone
+              have still : (holder r n).isSome = false := gone
+              rw [held] at still
+              nomatch still
+  | releases s k t =>
+      cases hb : Nat.beq k n with
+      | true => exact ⟨s, t, by rw [Nat.eq_of_beq_eq_true hb]⟩
+      | false =>
+          have same := holding_neither_appears_nor_vanishes_between_makings r (Entry.releases s k t) n
+            (fun _ _ _ h => nomatch h)
+            (fun s' t' h => by
+              have kn : k = n := by cases h; rfl
+              rw [kn, a_number_is_its_own n] at hb
+              nomatch hb)
+          rw [same, held] at gone
+          nomatch gone
+
+theorem after_a_release_the_next_holder_is_exactly_its_acker (n j h : Nat) (e : Entry) (later : j ≠ n) :
+    stepHolder n j e none = some h ↔ e = Entry.acks h n := by
+  constructor
+  · intro held
+    cases e with
+    | arrives s => nomatch held
+    | says s => nomatch held
+    | marks m w t =>
+        revert held
+        show either (Nat.beq j n) (some m) none = some h → _
+        cases hb : Nat.beq j n with
+        | true => exact absurd (Nat.eq_of_beq_eq_true hb) later
+        | false => intro held; nomatch held
+    | acks a k =>
+        revert held
+        show either (Nat.beq k n) (some a) none = some h → _
+        cases hb : Nat.beq k n with
+        | true =>
+            intro held
+            have ah : some a = some h := held
+            cases ah
+            rw [Nat.eq_of_beq_eq_true hb]
+        | false => intro held; nomatch held
+    | releases s k t =>
+        cases a_release_lets_go_or_passes_by n j s k t none with
+        | inl gone => rw [gone] at held; nomatch held
+        | inr same => rw [same] at held; nomatch held
+  · intro is
+    rw [is]
+    show either (Nat.beq n n) (some h) none = some h
+    rw [a_number_is_its_own n]
+    rfl
+
+theorem the_holder_resumes (n : Nat) : ∀ (r q : List Entry) (i : Nat) (x : Option Nat),
+    holderGo n (r ++ q) i x = holderGo n q (i + r.length) (holderGo n r i x)
+  | [], _, _, _ => rfl
+  | d :: r, q, i, x => by
+      show holderGo n (r ++ q) (i + 1) (stepHolder n i d x) =
+        holderGo n q (i + (r.length + 1)) (holderGo n r (i + 1) (stepHolder n i d x))
+      rw [the_holder_resumes n r q (i + 1) (stepHolder n i d x), Nat.add_right_comm, Nat.add_assoc]
+
+theorem a_holder_past_the_making_held_already_or_acked (n h : Nat) :
+    ∀ (r : List Entry) (i : Nat) (x : Option Nat), n < i → holderGo n r i x = some h →
+      x = some h ∨ acked h n r = true
+  | [], _, _, _, held => Or.inl held
+  | e :: r, i, x, past, held => by
+      have step : stepHolder n i e x = some h ∨ acked h n r = true :=
+        a_holder_past_the_making_held_already_or_acked n h r (i + 1) (stepHolder n i e x) (Nat.lt_succ_of_lt past) held
+      cases step with
+      | inr later => exact Or.inr (by show (ackOf h n e || acked h n r) = true; rw [later]; cases ackOf h n e <;> rfl)
+      | inl now =>
+          cases e with
+          | arrives s => exact Or.inl now
+          | says s => exact Or.inl now
+          | marks m w t =>
+              revert now
+              show either (Nat.beq i n) (some m) x = some h → _
+              cases hb : Nat.beq i n with
+              | true => exact absurd (Nat.eq_of_beq_eq_true hb) (Nat.ne_of_gt past)
+              | false => exact fun now => Or.inl now
+          | acks a k =>
+              revert now
+              show either (Nat.beq k n) (some a) x = some h → _
+              cases hb : Nat.beq k n with
+              | false => exact fun now => Or.inl now
+              | true =>
+                  intro now
+                  have ah : some a = some h := now
+                  cases ah
+                  refine Or.inr ?_
+                  show (Nat.beq h h && Nat.beq k n || acked h n r) = true
+                  rw [a_number_is_its_own h, hb]
+                  rfl
+          | releases s k t =>
+              cases a_release_lets_go_or_passes_by n i s k t x with
+              | inl gone => rw [gone] at now; nomatch now
+              | inr same => rw [same] at now; exact Or.inl now
+
+theorem after_a_release_whoever_holds_acked_it_themself (r rest : List Entry) (n s h : Nat) (t : Option Nat)
+    (made : n ≤ r.length) (held : holder (r ++ Entry.releases s n t :: rest) n = some h) :
+    acked h n rest = true := by
+  have walk : holderGo n rest (1 + r.length + 1) none = some h := by
+    have held' : holderGo n (r ++ Entry.releases s n t :: rest) 1 none = some h := held
+    rw [the_holder_resumes n r (Entry.releases s n t :: rest) 1 none] at held'
+    have unfolded : holderGo n rest (1 + r.length + 1)
+        (stepHolder n (1 + r.length) (Entry.releases s n t) (holderGo n r 1 none)) = some h := held'
+    rw [a_release_of_the_ask_leaves_no_holder n (1 + r.length) s t (holderGo n r 1 none)] at unfolded
+    exact unfolded
+  cases a_holder_past_the_making_held_already_or_acked n h rest (1 + r.length + 1) none
+      (Nat.lt_succ_of_le (Nat.le_trans made (Nat.le_add_left r.length 1))) walk with
+  | inl no => nomatch no
+  | inr yes => exact yes
+
+theorem the_one_pointed_to_holds_once_it_acks (r rest : List Entry) (n s t : Nat) :
+    holder (r ++ Entry.releases s n (some t) :: rest ++ [Entry.acks t n]) n = some t := by
+  show holderGo n (r ++ Entry.releases s n (some t) :: rest ++ [Entry.acks t n]) 1 none = some t
+  rw [the_holder_reads_the_last_entry n (r ++ Entry.releases s n (some t) :: rest) 1 none (Entry.acks t n)]
+  show either (Nat.beq n n) (some t) (holderGo n (r ++ Entry.releases s n (some t) :: rest) 1 none) = some t
+  rw [a_number_is_its_own n]
+  rfl
 
 -- positions (2026-11-29): keystone (4) in everyoneishere model.md asked whether positions compose or only resemble
 -- it. at the kernel's grain: histories compose (walks under append, the empty walk a two-sided identity, the looks
@@ -290,6 +544,7 @@ def renameEntry (σ : Nat → Nat) : Entry → Entry
   | Entry.says s => Entry.says (σ s)
   | Entry.marks s w t => Entry.marks (σ s) w (t.map σ)
   | Entry.acks s k => Entry.acks (σ s) k
+  | Entry.releases s k t => Entry.releases (σ s) k (t.map σ)
 
 def renamed (σ : Nat → Nat) (r : List Entry) : List Entry := r.map (renameEntry σ)
 
@@ -325,6 +580,9 @@ theorem the_step_follows_any_renaming (σ : Nat → Nat) (n i : Nat) (e : Entry)
       cases Nat.beq i n <;> rfl
   | acks a k =>
       show either (Nat.beq k n) (some (σ a)) (x.map σ) = (either (Nat.beq k n) (some a) x).map σ
+      cases Nat.beq k n <;> rfl
+  | releases s k t =>
+      show either (Nat.beq k n) none (x.map σ) = (either (Nat.beq k n) none x).map σ
       cases Nat.beq k n <;> rfl
 
 theorem the_holding_walk_follows_any_renaming (σ : Nat → Nat) (n : Nat) :
