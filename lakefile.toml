@@ -1,5 +1,5 @@
 name = "foam"
-defaultTargets = ["Room", "Face", "Rest", "Witness", "Threshold", "Toy", "Counter", "Seek", "Roster"]
+defaultTargets = ["Room", "Face", "Rest", "Witness", "Threshold", "Toy", "Counter", "Seek", "Roster", "Inert"]
 
 [[lean_lib]]
 name = "Room"
@@ -39,4 +39,8 @@ srcDir = "grown"
 
 [[lean_lib]]
 name = "Threshold"
+srcDir = "grown"
+
+[[lean_lib]]
+name = "Inert"
 srcDir = "grown"

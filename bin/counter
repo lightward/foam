@@ -58,6 +58,11 @@
 #     next moves it admits from a tape, written as vectors by its bin/capabilities) against
 #     EveryoneIsHere.admit on the same tapes. counts, every class where the two part with its shortest
 #     tape, every row with --rows; exit 0 only when nothing parted
+#   bin/counter inert [vectors.jsonl ...] [--rows]
+#     the capability graph the vectors describe, read for inertness: a tape is inert when every move
+#     it admits commutes with every other (either order admitted, one state after) and no seat reads
+#     anything but rest; where not, the minimal witnesses. the assay's own tapes too, and the reactive
+#     vectors the check must catch (assays/reactive.capabilities.jsonl). a reading, never a proof
 #   bin/counter pin [--set] [grown/*.lean]
 #     the artifacts by fingerprint against the pins committed beside the germs: identical
 #     or moved; --set pins them. anchor the end so the means can float
@@ -1118,6 +1123,7 @@ if mutual:
   schema) shift; exec "$ROOT/bin/schema.sh" "$@" ;;
   treaty) shift; exec "$ROOT/bin/treaty.sh" "$@" ;;
   capability) shift; exec "$ROOT/bin/capability.sh" "$@" ;;
+  inert) shift; exec "$ROOT/bin/inert.sh" "$@" ;;
   pin)
     # the artifacts by fingerprint against the pins committed beside the germs (`pins`: one artifact per
     # line, path and fingerprint): identical, or MOVED and said so, or unpinned; --set writes them. a pin

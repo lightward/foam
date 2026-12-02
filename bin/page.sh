@@ -51,7 +51,7 @@ def topo(ls):
 storeys = topo(trunk)
 compiler = [l for l in libs if l not in storeys]
 tag = {'Room': 'the counting', 'Face': 'the seeing', 'Rest': 'the stopping', 'Witness': 'the witnessing, a species beside the storeys',
-       'Threshold': 'where Rest and Witness meet', 'Toy': 'a customer germ', 'Counter': "the compiler's own conduct", 'Seek': "the compiler's search", 'Roster': 'parties with per-head meals'}
+       'Threshold': 'where Rest and Witness meet', 'Toy': 'a customer germ', 'Counter': "the compiler's own conduct", 'Seek': "the compiler's search", 'Roster': 'parties with per-head meals', 'Inert': "a state no word of its environment's is heard at"}
 assays = []
 for ap in sorted(glob.glob('assays/*.lean')):
     stem = os.path.splitext(os.path.basename(ap))[0]

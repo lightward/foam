@@ -38,8 +38,8 @@ jobs:
       - run: mkdir -p memo
       - name: grow Room, then Face on it, then Witness and Rest on Face, then Threshold where they meet (every vacancy regrows; each germ its own settle; the standards print)
         run: bin/counter grow germ/Room.lean --check && bin/counter grow --check && bin/counter grow germ/Witness.lean --check && bin/counter grow germ/Rest.lean --check && bin/counter grow germ/Threshold.lean --check
-      - name: "grow the customers on foam (germ/Toy.lean, germ/Counter.lean, germ/Seek.lean, germ/Roster.lean — their own settles)"
-        run: bin/counter grow germ/Toy.lean --check && bin/counter grow germ/Counter.lean --check && bin/counter grow germ/Seek.lean --check && bin/counter grow germ/Roster.lean --check
+      - name: "grow the customers on foam (germ/Toy.lean, germ/Counter.lean, germ/Seek.lean, germ/Roster.lean, germ/Inert.lean — their own settles)"
+        run: bin/counter grow germ/Toy.lean --check && bin/counter grow germ/Counter.lean --check && bin/counter grow germ/Seek.lean --check && bin/counter grow germ/Roster.lean --check && bin/counter grow germ/Inert.lean --check
       - name: build the grown modules
         run: lake build
       - name: the gate, drawn from the compiler's own species (Counter.gate — silent, every receipt read by the kernel and empty, one receipt per organ; the grown assays too)
