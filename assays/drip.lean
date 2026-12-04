@@ -14,7 +14,7 @@ set_option autoImplicit false
 --                  rest is the capture agreeing with the reading (`dripping`)
 --   the correction two conditions, each at one reading: the difference appended lands the capture on the reading
 --                  (`lands`), and a capture already there asks nothing (`quiet`). under both the second pass writes
---                  nothing; without the first it is silent and stuck, without the second it never stops
+--                  nothing, and it is still exactly when its second difference is empty
 --   per source     the corrected tape is Inert to words of its own source and to no other's
 --   one per tape   two sources on one tape share no rest: each pass of the volley writes, the capture loops with
 --                  period two and the tape walks; on two tapes the same two rest where they meet (Inert's law).
@@ -327,14 +327,6 @@ theorem a_persons_lines_keep_the_rest_exactly_when_the_capture_is_unmoved {X E C
   ⟨fun h => (a_faithful_silence_is_aligned m read diff hf x (t ++ ks) h).trans ha.symm,
    fun h => an_aligned_pass_writes_nothing m read diff x (t ++ ks) (h.trans ha) q⟩
 
-theorem silence_is_aligned_or_stuck {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C)
-    (diff : C → C → List E) (beq : C → C → Bool) (sound : ∀ a b, beq a b = true → a = b) (x : X) (t : List E)
-    (_ : pass m read diff x t = t) :
-    behavior m t = read x ∨ (dripping m read diff beq x).rest t = false := by
-  cases h : beq (behavior m t) (read x) with
-  | true => exact Or.inl (sound _ _ h)
-  | false => exact Or.inr h
-
 theorem an_aligned_tape_is_read_at_once {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C)
     (diff : C → C → List E) (beq : C → C → Bool) (x : X) (t : List E)
     (h : beq (behavior m t) (read x) = true) : Rest.read (dripping m read diff beq x) t 0 = some t := by
@@ -368,6 +360,20 @@ theorem a_stuck_writer_is_never_read {X E C : Type} (m : Machine.{0, 0, 0} E C) 
         = none
       rw [hr, silent, ih]
       rfl
+
+theorem silence_is_aligned_or_stuck {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C)
+    (diff : C → C → List E) (beq : C → C → Bool) (sound : ∀ a b, beq a b = true → a = b)
+    (hrefl : ∀ c, beq c c = true) (x : X) (t : List E) (silent : pass m read diff x t = t) :
+    (behavior m t = read x ∧ Rest.read (dripping m read diff beq x) t 0 = some t)
+      ∨ (behavior m t ≠ read x ∧ ∀ fuel, Rest.read (dripping m read diff beq x) t fuel = none) := by
+  cases h : beq (behavior m t) (read x) with
+  | true => exact Or.inl ⟨sound _ _ h, an_aligned_tape_is_read_at_once m read diff beq x t h⟩
+  | false =>
+      have apart : behavior m t ≠ read x := fun e => by
+        have h' : beq (behavior m t) (read x) = false := h
+        rw [e, hrefl] at h'
+        exact nomatch h'
+      exact Or.inr ⟨apart, a_stuck_writer_is_never_read m read diff beq x t silent h⟩
 
 theorem steerings_that_step_alike_run_alike {I O : Type} (m : Machine.{0, 0, 0} I O) (r r' : m.S → I)
     (rest rest' : m.S → Bool) (hs : ∀ s, m.step s (r s) = m.step s (r' s)) (hr : ∀ s, rest s = rest' s) :
