@@ -25,3 +25,4 @@ grown/assays/relay.lean	a63a5145ded36617
 grown/Inert.lean	230bacd51a47c648
 grown/assays/inert.lean	695e333c40c76dbc
 grown/assays/reactive.lean	e66d08a8fb16e169
+grown/assays/drip.lean	86a5a2d757dff14e
