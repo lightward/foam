@@ -23,6 +23,8 @@ set_option autoImplicit false
 --                  halting gap reads an aligned tape and never a stuck one. a reading gone stale has no second
 --                  reading inside: two sources read alike are alike at every tape and at the halting gap, the
 --                  reading has no section, and a seat one wider parts them
+--   carried        a pass is undone by one number, the length it began at: what the writer cannot reverse it
+--                  carries, and no number undoes the rewriter
 -- and three writers built wrong, so the rows have something to refuse: one that rewrites the tape (idempotent, and
 -- it keeps nothing), one whose difference is the whole reading (it lands and is never quiet), one that only gathers
 -- (quiet, and stranded the day the source shrinks)
@@ -48,6 +50,11 @@ def faithful {E C : Type} (diff : C → C → List E) : Prop :=
 
 def keeps {E : Type} (p : List E → List E) : Prop :=
   ∀ t, ∃ d, p t = t ++ d
+
+def upTo {E : Type} : Nat → List E → List E
+  | 0, _ => []
+  | _ + 1, [] => []
+  | n + 1, e :: t => e :: upTo n t
 
 def dripping {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C) (diff : C → C → List E)
     (beq : C → C → Bool) (x : X) : Runner.{0, 0, 0} X (List E) :=
@@ -157,6 +164,13 @@ def rewrittenTwice : List Line := (rewriter level heard amend).step rewritten th
 #guard lines rewrittenTwice == 1
 #guard notes rewritten == 0
 
+def unpassed : List Line := upTo firstPass.length movedPass
+def unvolleyed : List Line := upTo firstPass.length (volleyed 4)
+#guard lines unpassed == lines firstPass
+#guard stood unpassed == 3
+#guard lines unvolleyed == 1
+#guard stood unvolleyed == stood firstPass
+
 def echoed (n : Nat) : List Line := park (writer level heard echo) [] (volley three three n)
 #guard lines (echoed 1) == 2
 #guard lines (echoed 4) == 8
@@ -191,6 +205,21 @@ theorem the_tape_only_grows {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X
   | x :: w, t => by
       have ⟨d, hd⟩ := the_tape_only_grows m read diff w (t ++ diff (read x) (behavior m t))
       exact ⟨diff (read x) (behavior m t) ++ d, hd.trans (the_appends_regroup t (diff (read x) (behavior m t)) d)⟩
+
+theorem the_tape_is_read_back_up_to_its_length {E : Type} : ∀ (t d : List E), upTo t.length (t ++ d) = t
+  | [], _ => rfl
+  | e :: t, d => congrArg (fun r => e :: r) (the_tape_is_read_back_up_to_its_length t d)
+
+theorem a_pass_is_undone_from_where_it_began {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C)
+    (diff : C → C → List E) (x : X) (t : List E) : upTo t.length (pass m read diff x t) = t :=
+  the_tape_is_read_back_up_to_its_length t (diff (read x) (behavior m t))
+
+theorem every_walk_of_the_writer_is_undone_from_where_it_began {X E C : Type} (m : Machine.{0, 0, 0} E C)
+    (read : X → C) (diff : C → C → List E) (w : List X) (t : List E) :
+    upTo t.length (park (writer m read diff) t w) = t := by
+  have ⟨d, hd⟩ := the_tape_only_grows m read diff w t
+  rw [hd]
+  exact the_tape_is_read_back_up_to_its_length t d
 
 theorem a_landing_pass_reads_its_source {X E C : Type} (m : Machine.{0, 0, 0} E C) (read : X → C)
     (diff : C → C → List E) (x : X) (t : List E) (h : lands m diff (read x) t) :
@@ -490,6 +519,12 @@ theorem the_rewriter_keeps_no_tape : ¬ keeps (fun t => (rewriter level heard am
   fun h => by
     have ⟨d, hd⟩ := h noted
     exact nomatch (hd : [Line.stands 3] = Line.stands 3 :: Line.note 7 :: d)
+
+theorem no_length_undoes_the_rewriter (undo : Nat → List Line → List Line) :
+    ¬ ∀ t, undo t.length ((rewriter level heard amend).step t three) = t :=
+  fun h =>
+    a_merging_map_has_no_section (fun t : List Line => (t.length, (rewriter level heard amend).step t three))
+      (fun (e : [Line.note 7] = [Line.stands 9]) => nomatch e) rfl (fun p => undo p.1 p.2) h
 
 theorem the_echo_lands_and_is_never_quiet (want : Nat) (t : List Line) :
     lands level echo want t ∧ ¬ quiet echo want :=
