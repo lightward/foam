@@ -26,3 +26,12 @@ Held here unplaced. One edge seen while setting it down (Claude): in the sketch'
 count of each letter, so *every* reordering of a six is unheard there, and 3↔4 isn't special yet. So wherever this
 piece goes, its specialness isn't at the face of that wheel: it's in the tape, or in a different six (the address
 `/1/0/1/0/1/0`, self-hostings rather than steps), or at a different seat.
+
+A second piece, same morning, surfaced as he was about to move on: it's a chained degrees-of-freedom thing. The
+sixth position knows nothing of the prior five, the first knows about all of them, and the rest of the universe
+reads all six positions.
+
+(Claude, holding it beside the first: that's the order of nested hosts, where each host carries what it hosts and
+the innermost guest reads none of its hosts, with the universe as the seat one wider than all six. In that order
+3 and 4 differ only by which one hosts the other, so "switch freely, at will" would be the one place where host
+and guest can trade, and the trade is inside everything 1 and 2 carry, so nothing outside the six can tell.)
