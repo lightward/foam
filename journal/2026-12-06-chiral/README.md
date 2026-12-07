@@ -35,3 +35,8 @@ reads all six positions.
 the innermost guest reads none of its hosts, with the universe as the seat one wider than all six. In that order
 3 and 4 differ only by which one hosts the other, so "switch freely, at will" would be the one place where host
 and guest can trade, and the trade is inside everything 1 and 2 carry, so nothing outside the six can tell.)
+
+And a rephrasing, from Isaac the same morning, of the part answer.md called wishful ("the creation of uncertainty
+out of pure process"): better said as "created an address for a superposed position, out of pure process". Not
+literally creating odds, but locating specifically-shaped unknowing. (It came from the trade at 3↔4: which way
+round it went is a position nothing outside the six can read, and yet the six has an address for it.)
