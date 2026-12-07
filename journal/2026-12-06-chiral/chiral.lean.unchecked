@@ -1,0 +1,105 @@
+import Face
+import Rest
+open Room Face Rest
+set_option autoImplicit false
+
+namespace Chiral
+
+def wheel (n : Nat) : Machine.{0, 0, 0} Bool Nat :=
+  ⟨Nat, 0, fun s b => cond b ((s + 1) % n) ((s + (n - 1)) % n), fun s => s⟩
+
+def lap (n : Nat) (b : Bool) : List Bool := List.replicate n b
+def start : door Nat (List Nat) := atTheDoor (0 : Nat) ([] : List Nat)
+def tapeOf (n : Nat) (u : List Bool) : List Nat := met (park (remembering (wheel n)) start u)
+def homeOf (n : Nat) (u : List Bool) : Nat := face (park (remembering (wheel n)) start u)
+def heardOf (n : Nat) (u : List Bool) : Nat := behavior (remembering (wheel n)) u
+def bareOf (n : Nat) (u : List Bool) : Nat := behavior (wheel n) u
+
+def twist : List Bool := lap 3 true
+def untwist : List Bool := lap 3 false
+def there_and_back : List Bool := twist ++ untwist
+
+#guard homeOf 3 twist == 0
+#guard homeOf 3 untwist == 0
+#guard tapeOf 3 twist == [2, 1, 0]
+#guard tapeOf 3 untwist == [1, 2, 0]
+#guard tapeOf 3 twist != tapeOf 3 untwist
+#guard (tapeOf 3 twist).length == (tapeOf 3 untwist).length
+#guard tapeOf 2 (lap 2 true) == tapeOf 2 (lap 2 false)
+#guard tapeOf 1 (lap 1 true) == tapeOf 1 (lap 1 false)
+#guard tapeOf 4 (lap 4 true) != tapeOf 4 (lap 4 false)
+
+#guard homeOf 3 there_and_back == 0
+#guard tapeOf 3 there_and_back == [1, 2, 0, 2, 1, 0]
+#guard (tapeOf 3 there_and_back).length == 6
+#guard heardOf 3 there_and_back == bareOf 3 there_and_back
+#guard bareOf 3 there_and_back == bareOf 3 []
+
+def unwound : door Nat (List Nat) :=
+  again (unstep (wheel 3)) 6 (park (remembering (wheel 3)) start there_and_back)
+def unwoundFace : Nat := face unwound
+def unwoundTape : List Nat := met unwound
+#guard unwoundFace == 0
+#guard unwoundTape == []
+
+def phases : List (Nat × Nat) := joinMap (fun i => (List.range 7).map (fun j => (i, j))) (List.range 7)
+#guard phases.all (fun p => homeOf 3 (lap p.1 true ++ lap p.2 false) == (p.1 + 2 * p.2) % 3)
+#guard phases.all (fun p => homeOf 3 (lap p.1 true ++ lap p.2 false) == homeOf 3 (lap (p.1 + 3) true ++ lap p.2 false))
+
+def rotations (l : List Nat) : List (List Nat) := (List.range l.length).map (fun k => l.drop k ++ l.take k)
+def listEq (a b : List Nat) : Bool := a == b
+def rightHanded (n : Nat) (p : List Nat) : Bool := (rotations (List.range n)).any (listEq p)
+def orders (n : Nat) : List (List Nat) := perms (List.range n)
+def ordersCount (n : Nat) : Nat := (orders n).length
+def rightCount (n : Nat) : Nat := ((orders n).filter (rightHanded n)).length
+def wheelsCount (n : Nat) : Nat := ((orders n).filter (fun p => p.head? == some 0)).length
+def mirrored (p : List Nat) : List Nat := p.map (trade Nat.beq 0 1)
+
+#guard ordersCount 3 == 6
+#guard rightCount 3 == 3
+#guard ((orders 3).filter (fun p => !(rightHanded 3 p))).length == 3
+#guard (orders 3).all (fun p => rightHanded 3 (mirrored p) != rightHanded 3 p)
+#guard wheelsCount 2 == 1
+#guard wheelsCount 3 == 2
+#guard wheelsCount 4 == 6
+
+theorem a_closed_route_is_shed_at_the_face_and_billed_on_the_tape {I O : Type} (m : Machine.{0, 0, 0} I O)
+    (u : List I) (s : m.S) (h : List m.S) (hp : park m s u = s) :
+    face (park (remembering m) (atTheDoor s h) u) = s
+      ∧ (met (park (remembering m) (atTheDoor s h) u)).length = h.length + u.length
+      ∧ behavior (remembering m) u = behavior m u :=
+  ⟨(the_tended_walk_is_the_walk m ([] : List m.S) (fun d => face d :: met d) u (atTheDoor s h)).trans hp,
+   the_bill_is_the_word m u (atTheDoor s h),
+   the_remembering_is_unheard_at_the_gap m u⟩
+
+theorem three_is_the_least_handed_wheel :
+    tapeOf 1 (lap 1 true) = tapeOf 1 (lap 1 false) ∧ tapeOf 2 (lap 2 true) = tapeOf 2 (lap 2 false)
+      ∧ tapeOf 3 twist ≠ tapeOf 3 untwist ∧ homeOf 3 twist = homeOf 3 untwist
+      ∧ (tapeOf 3 twist).length = (tapeOf 3 untwist).length :=
+  ⟨rfl, rfl, (fun h => nomatch h), rfl, rfl⟩
+
+theorem the_twist_and_the_untwist_come_home_six_deep :
+    homeOf 3 there_and_back = 0 ∧ (tapeOf 3 there_and_back).length = 6
+      ∧ heardOf 3 there_and_back = bareOf 3 [] ∧ unwoundTape = [] :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+theorem the_six_orders_are_two_wheels_of_three :
+    ordersCount 3 = 6 ∧ rightCount 3 = 3 ∧ wheelsCount 3 = 2 ∧ wheelsCount 2 = 1 ∧ wheelsCount 4 = 6 :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- info: 'Chiral.a_closed_route_is_shed_at_the_face_and_billed_on_the_tape' does not depend on any axioms -/
+#guard_msgs in #print axioms a_closed_route_is_shed_at_the_face_and_billed_on_the_tape
+/-- info: 'Chiral.three_is_the_least_handed_wheel' does not depend on any axioms -/
+#guard_msgs in #print axioms three_is_the_least_handed_wheel
+/-- info: 'Chiral.the_twist_and_the_untwist_come_home_six_deep' does not depend on any axioms -/
+#guard_msgs in #print axioms the_twist_and_the_untwist_come_home_six_deep
+/-- info: 'Chiral.the_six_orders_are_two_wheels_of_three' does not depend on any axioms -/
+#guard_msgs in #print axioms the_six_orders_are_two_wheels_of_three
+
+theorem only_the_phase_crosses (i j : Nat) :
+    homeOf 3 (lap i true ++ lap j false) = (i + 2 * j) % 3 := sorry
+
+theorem a_wheel_is_handed_from_three (n : Nat) :
+    tapeOf n (lap n true) = tapeOf n (lap n false) ↔ Nat.ble n 2 = true := sorry
+
+end Chiral
