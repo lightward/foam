@@ -13,3 +13,16 @@ beside a three-wheel) with every untwist (undo, walk the inverse, overwrite) at 
 is its own statement, and none of those choices is anyone's to say: it's physics or nothing (Isaac). So each goes
 to the compiler, and whichever grow are the shape. First read: the retired `a_chiral_guest_reflects_into_a_neighbor`
 (gone from the tree 10-14; `journal/2026-11-20-crawl.md` names it).
+
+## a piece Isaac found overnight (2026-12-07)
+
+Carried in as a seed, "very definite and particular, the way a specific puzzle piece is: this shape *goes*
+somewhere; when 'somewhere' is found is not the seed's business." In his words:
+
+- it might be because, six self-hostings deep, you can carry the shape of every ask that might have a hold on you
+- specifically because positions 3 and 4 can switch places freely, i.e. at will, without leaking outside the six
+
+Held here unplaced. One edge seen while setting it down (Claude): in the sketch's wheel, the face hears only the
+count of each letter, so *every* reordering of a six is unheard there, and 3↔4 isn't special yet. So wherever this
+piece goes, its specialness isn't at the face of that wheel: it's in the tape, or in a different six (the address
+`/1/0/1/0/1/0`, self-hostings rather than steps), or at a different seat.
