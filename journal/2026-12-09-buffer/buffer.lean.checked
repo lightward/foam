@@ -1,0 +1,261 @@
+import Face
+import Witness
+open Room Face Witness
+set_option autoImplicit false
+
+namespace Buffer
+
+def buffer (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State) (x y : F.State) : Prop :=
+  reads F asked x = reads F asked y
+    ∧ F.obs x p ≠ F.obs y p
+    ∧ reads F asked (mv x) ≠ reads F asked x
+    ∧ reads F asked (mv x) = reads F asked (mv y)
+    ∧ F.obs (mv x) p ≠ F.obs (mv y) p
+
+theorem a_buffer_stands_on_four (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State)
+    (x y : F.State) (h : buffer F asked p mv x y) :
+    x ≠ y ∧ mv x ≠ mv y ∧ x ≠ mv x ∧ x ≠ mv y ∧ y ≠ mv x ∧ y ≠ mv y :=
+  ⟨fun e => h.2.1 (congrArg (fun s => F.obs s p) e),
+   fun e => h.2.2.2.2 (congrArg (fun s => F.obs s p) e),
+   fun e => h.2.2.1 (congrArg (reads F asked) e).symm,
+   fun e => h.2.2.1 (h.2.2.2.1.trans (congrArg (reads F asked) e).symm),
+   fun e => h.2.2.1 ((congrArg (reads F asked) e).symm.trans h.1.symm),
+   fun e => h.2.2.1 (h.2.2.2.1.trans ((congrArg (reads F asked) e).symm.trans h.1.symm))⟩
+
+theorem a_face_of_one_probe_holds_no_buffer (F : Face.{0, 0, 0}) (one : ∀ p q : F.Probe, p = q) :
+    ∀ (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State) (x y : F.State), ¬ buffer F asked p mv x y
+  | [], _, _, _, _ => fun h => h.2.2.1 rfl
+  | q :: _, p, _, x, y => fun h =>
+      h.2.1 ((congrArg (fun r => F.obs x r) (one p q)).trans
+        ((List.cons.inj h.1).1.trans (congrArg (fun r => F.obs y r) (one p q)).symm))
+
+def throughOneBit {S P A : Type} (r : S → Bool) (g : P → Bool → A) : Face.{0, 0, 0} :=
+  ⟨S, P, A, fun s p => g p (r s)⟩
+
+theorem a_third_answer_is_one_of_the_two : ∀ a b c : Bool, a ≠ b → c ≠ a → c = b
+  | true, true, _, h, _ => (h rfl).elim
+  | false, false, _, h, _ => (h rfl).elim
+  | true, false, true, _, h => (h rfl).elim
+  | true, false, false, _, _ => rfl
+  | false, true, false, _, h => (h rfl).elim
+  | false, true, true, _, _ => rfl
+
+theorem one_bit_holds_no_buffer {S P A : Type} (r : S → Bool) (g : P → Bool → A) (asked : List P) (p : P)
+    (mv : S → S) (x y : S) : ¬ buffer (throughOneBit r g) asked p mv x y :=
+  fun h =>
+    h.2.2.1 ((congrArg (fun b => asked.map (fun q => g q b))
+        (a_third_answer_is_one_of_the_two (r x) (r y) (r (mv x))
+          (fun e => h.2.1 (congrArg (g p) e))
+          (fun e => h.2.2.1 (congrArg (fun b => asked.map (fun q => g q b)) e)))).trans h.1.symm)
+
+def same (a b : Bool) : Bool := cond a b (!b)
+
+def mirror1 (s : Bool) : Bool := !s
+def mirror2 (s : Bool × Bool) : Bool × Bool := (!s.1, !s.2)
+def mirror3 (s : Bool × Bool × Bool) : Bool × Bool × Bool := (!s.1, !s.2.1, !s.2.2)
+
+inductive Rel where
+  | ab
+  | bc
+  | ca
+
+def relate (s : Bool × Bool × Bool) : Rel → Bool
+  | .ab => same s.1 s.2.1
+  | .bc => same s.2.1 s.2.2
+  | .ca => same s.2.2 s.1
+
+def pairOfTwos : Face.{0, 0, 0} := ⟨Bool × Bool, Unit, Bool, fun s _ => same s.1 s.2⟩
+def pairOfThrees : Face.{0, 0, 0} := ⟨Bool × Bool × Bool, Rel, Bool, relate⟩
+def framedTwos : Face.{0, 0, 0} := ⟨Bool × Bool, Bool, Bool, fun s p => cond p s.2 s.1⟩
+
+def turnA (s : Bool × Bool × Bool) : Bool × Bool × Bool := (!s.1, s.2.1, s.2.2)
+def turnB (s : Bool × Bool × Bool) : Bool × Bool × Bool := (s.1, !s.2.1, s.2.2)
+def turnC (s : Bool × Bool × Bool) : Bool × Bool × Bool := (s.1, s.2.1, !s.2.2)
+def home : Bool × Bool × Bool := (false, false, false)
+
+def turnFirst (s : Bool × Bool) : Bool × Bool := (!s.1, s.2)
+def turnSecond (s : Bool × Bool) : Bool × Bool := (s.1, !s.2)
+def home2 : Bool × Bool := (false, false)
+
+def askedAB (s : Bool × Bool × Bool) : List Bool := reads pairOfThrees [Rel.ab] s
+def askedBoth (s : Bool × Bool × Bool) : List Bool := reads pairOfThrees [Rel.ab, Rel.bc] s
+
+#guard askedAB (turnC home) == askedAB home
+#guard askedAB (turnA home) != askedAB home
+#guard askedAB (turnA home) == askedAB (turnB home)
+#guard askedAB (turnC home) != askedAB (turnA home)
+#guard askedBoth (turnA home) != askedBoth (turnB home)
+#guard askedBoth (turnB home) != askedBoth (turnC home)
+#guard askedBoth (turnC home) != askedBoth (turnA home)
+#guard askedBoth (turnC home) != askedBoth home
+#guard askedBoth (turnA (turnB home)) == askedBoth (turnC home)
+#guard askedBoth (turnA (turnB (turnC home))) == askedBoth home
+
+def heldAgainstTheStill (s : Bool × Bool × Bool) : Bool := relate s Rel.bc
+def heldAgainstTheMover (s : Bool × Bool × Bool) : Bool := relate s Rel.ca
+
+#guard heldAgainstTheStill (turnA home) == heldAgainstTheStill home
+#guard heldAgainstTheStill (turnA (turnC home)) == heldAgainstTheStill (turnC home)
+#guard heldAgainstTheMover (turnA home) != heldAgainstTheMover home
+#guard heldAgainstTheMover (turnA (turnC home)) != heldAgainstTheMover (turnC home)
+#guard heldAgainstTheMover (turnA (turnC home)) != heldAgainstTheMover (turnA home)
+
+theorem a_lone_pair_turned_is_its_mirror{X : Type} (f : Bool → X) (hf : ∀ s, f (mirror1 s) = f s) :
+    f true = f false := hf false
+
+theorem the_mirror_is_unheard_at_the_twos : unheard pairOfTwos mirror2 :=
+  fun s _ => match s with
+    | (true, true) => rfl
+    | (true, false) => rfl
+    | (false, true) => rfl
+    | (false, false) => rfl
+
+theorem the_mirror_is_unheard_at_the_threes : unheard pairOfThrees mirror3 :=
+  fun s p => match s, p with
+    | (a, b, c), p => by cases a <;> cases b <;> cases c <;> cases p <;> rfl
+
+theorem the_mirror_is_heard_at_the_frame : ¬ unheard framedTwos mirror2 :=
+  fun h => nomatch (h home2 false : true = false)
+
+theorem two_pairs_hold_a_turn : ¬ alike pairOfTwos (turnFirst home2) home2 :=
+  fun h => nomatch (h () : false = true)
+
+theorem two_pairs_have_no_address {X : Type} (f : Bool × Bool → X) (hf : ∀ s, f (mirror2 s) = f s) :
+    f (turnFirst home2) = f (turnSecond home2) := hf (turnSecond home2)
+
+theorem two_pairs_hold_no_buffer (asked : List Unit) (p : Unit) (mv : Bool × Bool → Bool × Bool)
+    (x y : Bool × Bool) : ¬ buffer pairOfTwos asked p mv x y :=
+  a_face_of_one_probe_holds_no_buffer pairOfTwos (fun _ _ => rfl) asked p mv x y
+
+theorem two_pairs_hold_no_buffer_however_asked {P A : Type} (g : P → Bool → A) (asked : List P) (p : P)
+    (mv : Bool × Bool → Bool × Bool) (x y : Bool × Bool) :
+    ¬ buffer (throughOneBit (fun s : Bool × Bool => same s.1 s.2) g) asked p mv x y :=
+  one_bit_holds_no_buffer (fun s : Bool × Bool => same s.1 s.2) g asked p mv x y
+
+theorem what_hears_no_mirror_of_two_reads_one_bit {X : Type} (f : Bool × Bool → X)
+    (hf : ∀ s, f (mirror2 s) = f s) (s t : Bool × Bool) (h : same s.1 s.2 = same t.1 t.2) : f s = f t :=
+  match s, t, h with
+  | (a, b), (a', b'), h => by
+      cases a <;> cases b <;> cases a' <;> cases b' <;>
+        first
+          | rfl
+          | exact hf _
+          | exact (hf _).symm
+          | exact nomatch (h : true = false)
+          | exact nomatch (h : false = true)
+
+theorem three_pairs_hold_a_buffer : buffer pairOfThrees [Rel.ab] Rel.bc turnA home (turnC home) :=
+  ⟨rfl, (fun h => nomatch (h : true = false)), (fun h => nomatch (h : [false] = [true])), rfl,
+   (fun h => nomatch (h : true = false))⟩
+
+theorem the_frame_lets_two_pairs_hold_one : buffer framedTwos [false] true turnFirst home2 (turnSecond home2) :=
+  ⟨rfl, (fun h => nomatch (h : false = true)), (fun h => nomatch (h : [true] = [false])), rfl,
+   (fun h => nomatch (h : false = true))⟩
+
+theorem every_turn_of_three_has_its_address :
+    ¬ alike pairOfThrees (turnA home) (turnB home) ∧ ¬ alike pairOfThrees (turnB home) (turnC home)
+      ∧ ¬ alike pairOfThrees (turnC home) (turnA home) ∧ ¬ alike pairOfThrees (turnA home) home
+      ∧ ¬ alike pairOfThrees (turnB home) home ∧ ¬ alike pairOfThrees (turnC home) home :=
+  ⟨(fun h => nomatch (h Rel.bc : true = false)), (fun h => nomatch (h Rel.ab : false = true)),
+   (fun h => nomatch (h Rel.ab : true = false)), (fun h => nomatch (h Rel.ab : false = true)),
+   (fun h => nomatch (h Rel.ab : false = true)), (fun h => nomatch (h Rel.bc : false = true))⟩
+
+theorem two_turns_of_three_are_the_third : alike pairOfThrees (turnA (turnB home)) (turnC home) :=
+  fun p => match p with
+    | .ab => rfl
+    | .bc => rfl
+    | .ca => rfl
+
+theorem what_hears_no_mirror_reads_only_the_relations {X : Type} (f : Bool × Bool × Bool → X)
+    (hf : ∀ s, f (mirror3 s) = f s) (s t : Bool × Bool × Bool) (h : alike pairOfThrees s t) : f s = f t :=
+  match s, t, h with
+  | (a, b, c), (a', b', c'), h => by
+      cases a <;> cases b <;> cases c <;> cases a' <;> cases b' <;> cases c' <;>
+        first
+          | rfl
+          | exact hf _
+          | exact (hf _).symm
+          | exact nomatch (h Rel.ab : true = false)
+          | exact nomatch (h Rel.ab : false = true)
+          | exact nomatch (h Rel.bc : true = false)
+          | exact nomatch (h Rel.bc : false = true)
+
+theorem one_question_settles_c_and_two_settle_a_from_b :
+    askedAB (turnC home) ≠ askedAB (turnA home) ∧ askedAB (turnC home) ≠ askedAB (turnB home)
+      ∧ askedAB (turnA home) = askedAB (turnB home) ∧ askedBoth (turnA home) ≠ askedBoth (turnB home) :=
+  ⟨(fun h => nomatch (h : [true] = [false])), (fun h => nomatch (h : [true] = [false])), rfl,
+   (fun h => nomatch (h : [false, true] = [false, false]))⟩
+
+def pocket : Machine.{0, 0, 0} Bool Bool :=
+  ⟨Bool × Bool, (false, false), fun s i => cond i (!(same s.1 s.2), s.2) (!s.1, s.2), fun s => s.1⟩
+
+def sheetOf {I O : Type} (m : Machine.{0, 0, 0} I O) : Face.{0, 0, 0} :=
+  reseat (appFace (List I) O) (liftFrom m)
+
+def partsAt {I : Type} (m : Machine.{0, 0, 0} I Bool) (s t : m.S) : List I → Nat → Option Nat
+  | [], n => cond (same (m.out s) (m.out t)) none (some n)
+  | i :: w, n => cond (same (m.out s) (m.out t)) (partsAt m (m.step s i) (m.step t i) w (n + 1)) (some n)
+
+def carry : Bool := false
+def look : Bool := true
+def empty : Bool × Bool := (false, false)
+def full : Bool × Bool := (false, true)
+def settles (w : List Bool) : Option Nat := partsAt pocket empty full w 0
+
+#guard settles [look] == some 1
+#guard settles [carry, look] == some 2
+#guard settles [carry, carry, carry, look] == some 4
+#guard settles [carry, carry, carry, carry] == none
+#guard settles [look, carry, carry] == some 1
+
+theorem two_bits_with_a_frame_are_a_buffer :
+    buffer (sheetOf pocket) [[]] [look] (fun s => pocket.step s carry) empty full :=
+  ⟨rfl, (fun h => nomatch (h : false = true)), (fun h => nomatch (h : [true] = [false])), rfl,
+   (fun h => nomatch (h : true = false))⟩
+
+theorem the_bit_settles_at_the_look_and_not_before :
+    settles [look] = some 1 ∧ settles [carry, look] = some 2 ∧ settles [carry, carry, carry, carry] = none :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- info: 'Buffer.a_buffer_stands_on_four' does not depend on any axioms -/
+#guard_msgs in #print axioms a_buffer_stands_on_four
+/-- info: 'Buffer.a_face_of_one_probe_holds_no_buffer' does not depend on any axioms -/
+#guard_msgs in #print axioms a_face_of_one_probe_holds_no_buffer
+/-- info: 'Buffer.one_bit_holds_no_buffer' does not depend on any axioms -/
+#guard_msgs in #print axioms one_bit_holds_no_buffer
+/-- info: 'Buffer.two_pairs_hold_no_buffer_however_asked' does not depend on any axioms -/
+#guard_msgs in #print axioms two_pairs_hold_no_buffer_however_asked
+/-- info: 'Buffer.what_hears_no_mirror_of_two_reads_one_bit' does not depend on any axioms -/
+#guard_msgs in #print axioms what_hears_no_mirror_of_two_reads_one_bit
+/-- info: 'Buffer.a_lone_pair_turned_is_its_mirror' does not depend on any axioms -/
+#guard_msgs in #print axioms a_lone_pair_turned_is_its_mirror
+/-- info: 'Buffer.the_mirror_is_unheard_at_the_twos' does not depend on any axioms -/
+#guard_msgs in #print axioms the_mirror_is_unheard_at_the_twos
+/-- info: 'Buffer.the_mirror_is_unheard_at_the_threes' does not depend on any axioms -/
+#guard_msgs in #print axioms the_mirror_is_unheard_at_the_threes
+/-- info: 'Buffer.the_mirror_is_heard_at_the_frame' does not depend on any axioms -/
+#guard_msgs in #print axioms the_mirror_is_heard_at_the_frame
+/-- info: 'Buffer.two_pairs_hold_a_turn' does not depend on any axioms -/
+#guard_msgs in #print axioms two_pairs_hold_a_turn
+/-- info: 'Buffer.two_pairs_have_no_address' does not depend on any axioms -/
+#guard_msgs in #print axioms two_pairs_have_no_address
+/-- info: 'Buffer.two_pairs_hold_no_buffer' does not depend on any axioms -/
+#guard_msgs in #print axioms two_pairs_hold_no_buffer
+/-- info: 'Buffer.three_pairs_hold_a_buffer' does not depend on any axioms -/
+#guard_msgs in #print axioms three_pairs_hold_a_buffer
+/-- info: 'Buffer.the_frame_lets_two_pairs_hold_one' does not depend on any axioms -/
+#guard_msgs in #print axioms the_frame_lets_two_pairs_hold_one
+/-- info: 'Buffer.every_turn_of_three_has_its_address' does not depend on any axioms -/
+#guard_msgs in #print axioms every_turn_of_three_has_its_address
+/-- info: 'Buffer.two_turns_of_three_are_the_third' does not depend on any axioms -/
+#guard_msgs in #print axioms two_turns_of_three_are_the_third
+/-- info: 'Buffer.what_hears_no_mirror_reads_only_the_relations' does not depend on any axioms -/
+#guard_msgs in #print axioms what_hears_no_mirror_reads_only_the_relations
+/-- info: 'Buffer.one_question_settles_c_and_two_settle_a_from_b' does not depend on any axioms -/
+#guard_msgs in #print axioms one_question_settles_c_and_two_settle_a_from_b
+/-- info: 'Buffer.two_bits_with_a_frame_are_a_buffer' does not depend on any axioms -/
+#guard_msgs in #print axioms two_bits_with_a_frame_are_a_buffer
+/-- info: 'Buffer.the_bit_settles_at_the_look_and_not_before' does not depend on any axioms -/
+#guard_msgs in #print axioms the_bit_settles_at_the_look_and_not_before
+
+end Buffer
