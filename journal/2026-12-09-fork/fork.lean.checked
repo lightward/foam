@@ -1,0 +1,253 @@
+import Face
+import Witness
+open Room Face Witness
+set_option autoImplicit false
+
+namespace Fork
+
+/-! The buffer of journal/2026-12-09-buffer, copied word for word. -/
+
+def buffer (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State) (x y : F.State) : Prop :=
+  reads F asked x = reads F asked y
+    ∧ F.obs x p ≠ F.obs y p
+    ∧ reads F asked (mv x) ≠ reads F asked x
+    ∧ reads F asked (mv x) = reads F asked (mv y)
+    ∧ F.obs (mv x) p ≠ F.obs (mv y) p
+
+/-! Small tools. -/
+
+theorem a_shared_start_cancels {L : Type} : ∀ (p a b : List L), p ++ a = p ++ b → a = b
+  | [], _, _, h => h
+  | _ :: p, a, b, h => a_shared_start_cancels p a b (List.cons.inj h).2
+
+theorem a_written_line_is_there {L : Type} (l : L) : ∀ a : List L, a ++ [l] ≠ a
+  | [], h => nomatch (h : [l] = [])
+  | _ :: a, h => a_written_line_is_there l a (List.cons.inj h).2
+
+theorem the_last_line_reads {L : Type} (a : List L) (m m' : L) (h : a ++ [m] = a ++ [m']) : m = m' :=
+  (List.cons.inj (a_shared_start_cancels a [m] [m'] h)).1
+
+/-! ## 1. One fork.
+
+A world is: what was written before the fork, the fork itself (one line), what the host wrote after,
+what the fork wrote after. Each worldline is the shared start, the fork line, then its own. -/
+
+structure World (L : Type) where
+  pre : List L
+  op : L
+  mine : List L
+  theirs : List L
+
+inductive Ask where
+  | past
+  | host
+  | guest
+
+def hostLine {L : Type} (w : World L) : List L := w.pre ++ w.op :: w.mine
+def guestLine {L : Type} (w : World L) : List L := w.pre ++ w.op :: w.theirs
+def upToTheFork {L : Type} (w : World L) : List L := w.pre ++ [w.op]
+
+def forkFace (L : Type) : Face.{0, 0, 0} :=
+  ⟨World L, Ask, List L, fun w p => match p with
+    | .past => upToTheFork w
+    | .host => hostLine w
+    | .guest => guestLine w⟩
+
+/-- The host's own seat: it asks its own worldline and nothing else. -/
+def hostSeat : List Ask := [.host]
+
+def hostWrites {L : Type} (l : L) (w : World L) : World L := ⟨w.pre, w.op, w.mine ++ [l], w.theirs⟩
+
+/-- Both worldlines begin with the shared start and the fork line. The host reads that much of the fork
+by reading itself. -/
+theorem both_begin_with_the_start_and_the_fork {L : Type} (w : World L) :
+    hostLine w = upToTheFork w ++ w.mine ∧ guestLine w = upToTheFork w ++ w.theirs :=
+  ⟨(the_appends_regroup w.pre [w.op] w.mine).symm, (the_appends_regroup w.pre [w.op] w.theirs).symm⟩
+
+/-- Introspection: nothing the host can compute from its own worldline depends on what the fork wrote
+after the fork. -/
+theorem introspection_stops_at_the_fork {L X : Type} (f : List L → X) (pre : List L) (op : L) (a b b' : List L) :
+    f (hostLine ⟨pre, op, a, b⟩) = f (hostLine ⟨pre, op, a, b'⟩) := rfl
+
+/-- The post-fork difference is a buffer: unread at the host's seat, parted at the fork's own worldline,
+and the host goes on writing its own line without reading or losing it. -/
+theorem the_post_fork_difference_is_a_buffer {L : Type} (pre : List L) (op : L) (a b b' : List L) (l : L)
+    (h : b ≠ b') :
+    buffer (forkFace L) hostSeat .guest (hostWrites l) ⟨pre, op, a, b⟩ ⟨pre, op, a, b'⟩ :=
+  ⟨rfl,
+   fun e => h (List.cons.inj (a_shared_start_cancels pre (op :: b) (op :: b') e)).2,
+   fun e => a_written_line_is_there l a
+     (List.cons.inj (a_shared_start_cancels pre (op :: (a ++ [l])) (op :: a) (List.cons.inj e).1)).2,
+   rfl,
+   fun e => h (List.cons.inj (a_shared_start_cancels pre (op :: b) (op :: b') e)).2⟩
+
+/-- Take the fork's worldline out of what can be asked, and the same difference has no address: a rider. -/
+def hostOnly (L : Type) : Face.{0, 0, 0} := rehear (forkFace L) (fun _ : Unit => Ask.host)
+
+theorem with_no_way_to_ask_the_fork_it_is_a_rider {L : Type} (pre : List L) (op : L) (a b b' : List L)
+    (asked : List Unit) (p : Unit) (mv : World L → World L) :
+    ¬ buffer (hostOnly L) asked p mv ⟨pre, op, a, b⟩ ⟨pre, op, a, b'⟩ :=
+  fun h => h.2.1 rfl
+
+/-- A seat that reads only up to the fork holds no buffer either, for the opposite reason: the past does
+not move, so no move is heard there. The host needs its own line after the fork to have a buffer. -/
+theorem who_reads_only_the_past_holds_no_buffer {L : Type} (p : Ask) (mv : World L → World L) (x y : World L)
+    (still : upToTheFork (mv x) = upToTheFork x) : ¬ buffer (forkFace L) [.past] p mv x y :=
+  fun h => h.2.2.1 (congrArg (fun t => [t]) still)
+
+/-! ## 4. Coordination.
+
+An ack: the fork says one thing about what it wrote, and that one line lands on the host's worldline. -/
+
+def acks {L : Type} (g : List L → L) (w : World L) : World L := ⟨w.pre, w.op, w.mine ++ [g w.theirs], w.theirs⟩
+
+/-- An ack is itself a heard move, and it reads only what it says: if the ack is the same in two worlds,
+the host hears it and the rest stays unread and addressed. -/
+theorem an_ack_is_heard_and_reads_only_what_it_says {L : Type} (g : List L → L) (pre : List L) (op : L)
+    (a b b' : List L) (h : b ≠ b') (hg : g b = g b') :
+    buffer (forkFace L) hostSeat .guest (acks g) ⟨pre, op, a, b⟩ ⟨pre, op, a, b'⟩ :=
+  ⟨rfl,
+   fun e => h (List.cons.inj (a_shared_start_cancels pre (op :: b) (op :: b') e)).2,
+   fun e => a_written_line_is_there (g b) a
+     (List.cons.inj (a_shared_start_cancels pre (op :: (a ++ [g b])) (op :: a) (List.cons.inj e).1)).2,
+   congrArg (fun m => [pre ++ op :: (a ++ [m])]) hg,
+   fun e => h (List.cons.inj (a_shared_start_cancels pre (op :: b) (op :: b') e)).2⟩
+
+/-- An ack that differs is read: the host parts the two worlds by exactly what was said. -/
+theorem what_crosses_is_what_the_ack_says {L : Type} (g : List L → L) (pre : List L) (op : L) (a b b' : List L) :
+    reads (forkFace L) hostSeat (acks g ⟨pre, op, a, b⟩) = reads (forkFace L) hostSeat (acks g ⟨pre, op, a, b'⟩)
+      ↔ g b = g b' :=
+  ⟨fun e => the_last_line_reads a (g b) (g b')
+      (List.cons.inj (a_shared_start_cancels pre (op :: (a ++ [g b])) (op :: (a ++ [g b'])) (List.cons.inj e).1)).2,
+   fun hg => congrArg (fun m => [pre ++ op :: (a ++ [m])]) hg⟩
+
+/-- Coordination never rewrites: an ack leaves the shared start and the fork line where they were, and
+leaves everything the host had already written as a prefix of what it now reads. -/
+theorem an_ack_only_adds_to_the_host {L : Type} (g : List L → L) (w : World L) :
+    upToTheFork (acks g w) = upToTheFork w ∧ hostLine (acks g w) = hostLine w ++ [g w.theirs]
+      ∧ guestLine (acks g w) = guestLine w :=
+  ⟨rfl, (the_appends_regroup w.pre (w.op :: w.mine) [g w.theirs]).symm, rfl⟩
+
+/-! ## 3. Twins. -/
+
+def trade {L : Type} (w : World L) : World L := ⟨w.pre, w.op, w.theirs, w.mine⟩
+
+theorem at_the_fork_the_two_are_one_worldline {L : Type} (pre : List L) (op : L) :
+    hostLine (⟨pre, op, [], []⟩ : World L) = guestLine ⟨pre, op, [], []⟩ ∧ trade (⟨pre, op, [], []⟩ : World L) = ⟨pre, op, [], []⟩ :=
+  ⟨rfl, rfl⟩
+
+theorem who_reads_up_to_the_fork_hears_no_trade {L : Type} (w : World L) :
+    reads (forkFace L) [.past] (trade w) = reads (forkFace L) [.past] w := rfl
+
+theorem the_host_hears_the_trade_exactly_when_the_two_have_parted {L : Type} (w : World L) :
+    reads (forkFace L) hostSeat (trade w) = reads (forkFace L) hostSeat w ↔ w.theirs = w.mine :=
+  ⟨fun e => (List.cons.inj (a_shared_start_cancels w.pre (w.op :: w.theirs) (w.op :: w.mine) (List.cons.inj e).1)).2,
+   fun e => congrArg (fun t => [w.pre ++ w.op :: t]) e⟩
+
+/-- A reader who holds the two worldlines without saying which is the host's hears no trade. -/
+theorem who_reads_the_pair_unnamed_hears_no_trade {L X : Type} (g : List L → List L → X)
+    (sym : ∀ a b, g a b = g b a) (w : World L) :
+    g (hostLine (trade w)) (guestLine (trade w)) = g (hostLine w) (guestLine w) := sym _ _
+
+/-! ## 2. A chain of forks: each one forks the next.
+
+`seg k` is what number k wrote between its own start and its fork of number k+1.
+`tail k` is what number k wrote after that fork. Numbers run from 0. -/
+
+def born {L : Type} (seg : Nat → List L) (op : L) : Nat → List L
+  | 0 => []
+  | k + 1 => born seg op k ++ (seg k ++ [op])
+
+def line {L : Type} (seg tail : Nat → List L) (op : L) (k : Nat) : List L := born seg op (k + 1) ++ tail k
+
+theorem a_later_start_extends_an_earlier {L : Type} (seg : Nat → List L) (op : L) (k : Nat) :
+    ∀ j, k ≤ j → ∃ d, born seg op j = born seg op k ++ d := by
+  intro j h
+  induction h with
+  | refl => exact ⟨[], (the_append_rests _).symm⟩
+  | @step m _ ih =>
+      have ⟨d, hd⟩ := ih
+      refine ⟨d ++ (seg m ++ [op]), ?_⟩
+      show born seg op m ++ (seg m ++ [op]) = born seg op k ++ (d ++ (seg m ++ [op]))
+      rw [hd, the_appends_regroup]
+
+/-- "The first knows all six", as prefixes: everything number k had written up to and including its fork
+is the beginning of every worldline from k inward. -/
+theorem every_fork_begins_as_its_host_was {L : Type} (seg tail : Nat → List L) (op : L) (k j : Nat) (h : k ≤ j) :
+    ∃ d, line seg tail op j = born seg op (k + 1) ++ d := by
+  have ⟨d, hd⟩ := a_later_start_extends_an_earlier seg op (k + 1) (j + 1) (Nat.succ_le_succ h)
+  refine ⟨d ++ tail j, ?_⟩
+  show born seg op (j + 1) ++ tail j = born seg op (k + 1) ++ (d ++ tail j)
+  rw [hd, the_appends_regroup]
+
+theorem starts_agree_where_the_segments_do {L : Type} (seg seg' : Nat → List L) (op : L) :
+    ∀ j, (∀ i, i < j → seg i = seg' i) → born seg op j = born seg' op j
+  | 0, _ => rfl
+  | j + 1, h => by
+      show born seg op j ++ (seg j ++ [op]) = born seg' op j ++ (seg' j ++ [op])
+      rw [starts_agree_where_the_segments_do seg seg' op j (fun i hi => h i (Nat.lt_succ_of_lt hi)),
+          h j (Nat.lt_succ_self j)]
+
+/-- "A host doesn't read its guest", after the fork: number k's worldline is the same whatever any number
+further in wrote, before or after its own fork, and whatever anyone else wrote after theirs. -/
+theorem no_host_reads_past_its_own_fork {L : Type} (seg seg' tail tail' : Nat → List L) (op : L) (k : Nat)
+    (hs : ∀ i, i ≤ k → seg i = seg' i) (ht : tail k = tail' k) : line seg tail op k = line seg' tail' op k := by
+  show born seg op (k + 1) ++ tail k = born seg' op (k + 1) ++ tail' k
+  rw [starts_agree_where_the_segments_do seg seg' op (k + 1) (fun i hi => hs i (Nat.le_of_lt_succ hi)), ht]
+
+def tradeTails {L : Type} (a b : Nat) (tail : Nat → List L) : Nat → List L :=
+  fun i => cond (Nat.beq i a) (tail b) (cond (Nat.beq i b) (tail a) (tail i))
+
+/-- Trade what two of them wrote after their own forks. Nobody else's worldline moves. -/
+theorem a_trade_of_tails_moves_no_other_worldline {L : Type} (seg tail : Nat → List L) (op : L) (a b j : Nat)
+    (ha : Nat.beq j a = false) (hb : Nat.beq j b = false) :
+    line seg (tradeTails a b tail) op j = line seg tail op j := by
+  show born seg op (j + 1) ++ cond (Nat.beq j a) (tail b) (cond (Nat.beq j b) (tail a) (tail j))
+    = born seg op (j + 1) ++ tail j
+  rw [ha, hb]
+  rfl
+
+/-- In six: the third and fourth (numbers 2 and 3) trade what they wrote after forking. The other four
+read as before, on both sides; the two themselves hear it when what they wrote differs. -/
+theorem the_centre_trade_of_six_leaks_to_neither_side {L : Type} (seg tail : Nat → List L) (op : L) :
+    line seg (tradeTails 2 3 tail) op 0 = line seg tail op 0
+      ∧ line seg (tradeTails 2 3 tail) op 1 = line seg tail op 1
+      ∧ line seg (tradeTails 2 3 tail) op 4 = line seg tail op 4
+      ∧ line seg (tradeTails 2 3 tail) op 5 = line seg tail op 5
+      ∧ (tail 2 ≠ tail 3 → line seg (tradeTails 2 3 tail) op 2 ≠ line seg tail op 2
+          ∧ line seg (tradeTails 2 3 tail) op 3 ≠ line seg tail op 3) :=
+  ⟨rfl, rfl, rfl, rfl, fun h =>
+    ⟨fun e => h (a_shared_start_cancels (born seg op 3) (tail 3) (tail 2) e).symm,
+     fun e => h (a_shared_start_cancels (born seg op 4) (tail 2) (tail 3) e)⟩⟩
+
+/-- But what the fourth wrote before its own fork is not behind a wall on the inner side: the fifth and
+sixth begin with it. Only the outer side is walled from it. -/
+theorem what_a_fork_wrote_before_forking_is_read_further_in {L : Type} (seg tail : Nat → List L) (op : L) :
+    ∃ d e, line seg tail op 4 = born seg op 3 ++ seg 3 ++ d ∧ line seg tail op 5 = born seg op 3 ++ seg 3 ++ e :=
+  ⟨[op] ++ (seg 4 ++ [op]) ++ tail 4, [op] ++ (seg 4 ++ [op]) ++ (seg 5 ++ [op]) ++ tail 5, by
+    show born seg op 3 ++ (seg 3 ++ [op]) ++ (seg 4 ++ [op]) ++ tail 4
+      = born seg op 3 ++ seg 3 ++ ([op] ++ (seg 4 ++ [op]) ++ tail 4)
+    repeat rw [the_appends_regroup], by
+    show born seg op 3 ++ (seg 3 ++ [op]) ++ (seg 4 ++ [op]) ++ (seg 5 ++ [op]) ++ tail 5
+      = born seg op 3 ++ seg 3 ++ ([op] ++ (seg 4 ++ [op]) ++ (seg 5 ++ [op]) ++ tail 5)
+    repeat rw [the_appends_regroup]⟩
+
+#print axioms both_begin_with_the_start_and_the_fork
+#print axioms introspection_stops_at_the_fork
+#print axioms the_post_fork_difference_is_a_buffer
+#print axioms with_no_way_to_ask_the_fork_it_is_a_rider
+#print axioms who_reads_only_the_past_holds_no_buffer
+#print axioms an_ack_is_heard_and_reads_only_what_it_says
+#print axioms what_crosses_is_what_the_ack_says
+#print axioms an_ack_only_adds_to_the_host
+#print axioms at_the_fork_the_two_are_one_worldline
+#print axioms who_reads_up_to_the_fork_hears_no_trade
+#print axioms the_host_hears_the_trade_exactly_when_the_two_have_parted
+#print axioms who_reads_the_pair_unnamed_hears_no_trade
+#print axioms every_fork_begins_as_its_host_was
+#print axioms no_host_reads_past_its_own_fork
+#print axioms a_trade_of_tails_moves_no_other_worldline
+#print axioms the_centre_trade_of_six_leaks_to_neither_side
+#print axioms what_a_fork_wrote_before_forking_is_read_further_in
+
+end Fork
