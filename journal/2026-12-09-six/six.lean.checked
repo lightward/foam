@@ -1,0 +1,412 @@
+import Face
+import Witness
+open Room Face Witness
+set_option autoImplicit false
+
+namespace Six
+
+/-! The buffer of journal/2026-12-09-buffer, copied word for word. -/
+
+def buffer (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State) (x y : F.State) : Prop :=
+  reads F asked x = reads F asked y
+    ∧ F.obs x p ≠ F.obs y p
+    ∧ reads F asked (mv x) ≠ reads F asked x
+    ∧ reads F asked (mv x) = reads F asked (mv y)
+    ∧ F.obs (mv x) p ≠ F.obs (mv y) p
+
+/-! Small tools. -/
+
+def first : List Bool → Bool
+  | a :: _ => a
+  | [] => false
+
+def second : List Bool → Bool
+  | [] => false
+  | _ :: l => first l
+
+def third : List Bool → Bool
+  | [] => false
+  | _ :: l => second l
+
+theorem a_turned_bit_is_another : ∀ b : Bool, (!b) ≠ b
+  | true => fun h => nomatch h
+  | false => fun h => nomatch h
+
+theorem alike_on_the_asked (F : Face.{0, 0, 0}) (x y : F.State) :
+    ∀ asked : List F.Probe, reads F asked x = reads F asked y → ∀ q, q ∈ asked → F.obs x q = F.obs y q
+  | [], _, _, hq => nomatch hq
+  | p :: ps, h, q, hq => by
+      cases hq with
+      | head => exact (List.cons.inj h).1
+      | tail _ hq' => exact alike_on_the_asked F x y ps (List.cons.inj h).2 q hq'
+
+theorem the_asked_read_alike (F : Face.{0, 0, 0}) (x y : F.State) :
+    ∀ asked : List F.Probe, (∀ q, q ∈ asked → F.obs x q = F.obs y q) → reads F asked x = reads F asked y
+  | [], _ => rfl
+  | p :: ps, h =>
+      (congr (congrArg List.cons (h p (List.Mem.head ps)))
+        (the_asked_read_alike F x y ps (fun q hq => h q (List.Mem.tail p hq))) :
+        F.obs x p :: reads F ps x = F.obs y p :: reads F ps y)
+
+/-! ## 1. The nesting six, as six positions each with a content. -/
+
+abbrev Row : Type := Bool × Bool × Bool × Bool × Bool × Bool
+
+inductive Pos where
+  | p1 | p2 | p3 | p4 | p5 | p6
+
+def look (s : Row) : Pos → Bool
+  | .p1 => s.1
+  | .p2 => s.2.1
+  | .p3 => s.2.2.1
+  | .p4 => s.2.2.2.1
+  | .p5 => s.2.2.2.2.1
+  | .p6 => s.2.2.2.2.2
+
+def six : Face.{0, 0, 0} := ⟨Row, Pos, Bool, look⟩
+
+def trade (s : Row) : Row := (s.1, s.2.1, s.2.2.2.1, s.2.2.1, s.2.2.2.2.1, s.2.2.2.2.2)
+def turn1 (s : Row) : Row := (!s.1, s.2)
+def turn2 (s : Row) : Row := (s.1, !s.2.1, s.2.2)
+def turn5 (s : Row) : Row := (s.1, s.2.1, s.2.2.1, s.2.2.2.1, !s.2.2.2.2.1, s.2.2.2.2.2)
+
+/-- Isaac's second piece: the k-th knows itself and everything it hosts. The first knows all six. -/
+def knowing : Nat → List Pos
+  | 1 => [.p1, .p2, .p3, .p4, .p5, .p6]
+  | 2 => [.p2, .p3, .p4, .p5, .p6]
+  | 3 => [.p3, .p4, .p5, .p6]
+  | 4 => [.p4, .p5, .p6]
+  | 5 => [.p5, .p6]
+  | 6 => [.p6]
+  | _ => []
+
+/-- Face.lean's own arrow: a host does not read its guest; a wider seat does. -/
+def carrying : Nat → List Pos
+  | 1 => [.p1]
+  | 2 => [.p1, .p2]
+  | 3 => [.p1, .p2, .p3]
+  | 4 => [.p1, .p2, .p3, .p4]
+  | 5 => [.p1, .p2, .p3, .p4, .p5]
+  | 6 => [.p1, .p2, .p3, .p4, .p5, .p6]
+  | _ => []
+
+def bothEnds : List Pos := [.p1, .p2, .p5, .p6]
+
+theorem a_trade_of_agreeing_seats_is_no_move (s : Row) (h : look s .p3 = look s .p4) : trade s = s :=
+  match s, h with
+  | (a, b, c, d, e, f), h => by
+      have h' : c = d := h
+      subst h'
+      rfl
+
+theorem who_reads_all_six_hears_the_trade (s : Row) (h : look s .p3 ≠ look s .p4) :
+    reads six (knowing 1) (trade s) ≠ reads six (knowing 1) s :=
+  fun e => h (congrArg third e).symm
+
+theorem the_first_and_the_widest_are_one_seat : knowing 1 = carrying 6 := rfl
+
+theorem the_knowing_chain_hears_it_from_the_fourth_out (s : Row) (h : look s .p3 ≠ look s .p4) :
+    reads six (knowing 1) (trade s) ≠ reads six (knowing 1) s
+      ∧ reads six (knowing 2) (trade s) ≠ reads six (knowing 2) s
+      ∧ reads six (knowing 3) (trade s) ≠ reads six (knowing 3) s
+      ∧ reads six (knowing 4) (trade s) ≠ reads six (knowing 4) s
+      ∧ reads six (knowing 5) (trade s) = reads six (knowing 5) s
+      ∧ reads six (knowing 6) (trade s) = reads six (knowing 6) s :=
+  ⟨fun e => h (congrArg third e).symm, fun e => h (congrArg second e).symm,
+   fun e => h (congrArg first e).symm, fun e => h (congrArg first e), rfl, rfl⟩
+
+theorem the_carrying_chain_hears_it_from_the_third_out (s : Row) (h : look s .p3 ≠ look s .p4) :
+    reads six (carrying 1) (trade s) = reads six (carrying 1) s
+      ∧ reads six (carrying 2) (trade s) = reads six (carrying 2) s
+      ∧ reads six (carrying 3) (trade s) ≠ reads six (carrying 3) s
+      ∧ reads six (carrying 6) (trade s) ≠ reads six (carrying 6) s :=
+  ⟨rfl, rfl, fun e => h (congrArg third e).symm, fun e => h (congrArg third e).symm⟩
+
+/-- In Isaac's arrow the trade is a buffer to the two innermost: unread by the fifth, addressed at the
+fourth, and the fifth can move in its own hearing without touching it. -/
+theorem the_trade_is_a_buffer_to_the_innermost (s : Row) (h : look s .p3 ≠ look s .p4) :
+    buffer six (knowing 5) .p4 turn5 s (trade s) :=
+  ⟨rfl, fun e => h e.symm, fun e => a_turned_bit_is_another _ (congrArg first e), rfl, fun e => h e.symm⟩
+
+/-- In Face's arrow the same trade is a buffer to the two outermost hosts. -/
+theorem the_trade_is_a_buffer_to_the_outer_hosts (s : Row) (h : look s .p3 ≠ look s .p4) :
+    buffer six (carrying 2) .p3 turn1 s (trade s) :=
+  ⟨rfl, h, fun e => a_turned_bit_is_another _ (congrArg first e), rfl, h⟩
+
+/-- A seat that asks two from each end and declines the middle: a buffer, with the ends held still
+and the second seat as the mover. -/
+theorem the_trade_is_a_buffer_to_both_ends (s : Row) (h : look s .p3 ≠ look s .p4) :
+    buffer six bothEnds .p3 turn2 s (trade s)
+      ∧ (∀ t, look (turn2 t) .p1 = look t .p1 ∧ look (turn2 t) .p6 = look t .p6) :=
+  ⟨⟨rfl, h, fun e => a_turned_bit_is_another _ (congrArg second e), rfl, h⟩, fun _ => ⟨rfl, rfl⟩⟩
+
+/-- The six with one more fact the kinds don't show: which of the twins at 3 and 4 sits at 3. -/
+def twins : Face.{0, 0, 0} :=
+  ⟨Row × Bool, Option Pos, Bool, fun s p => match p with | some q => look s.1 q | none => s.2⟩
+
+def allSixKinds : List (Option Pos) := [some .p1, some .p2, some .p3, some .p4, some .p5, some .p6]
+def tradeTwins (s : Row × Bool) : Row × Bool := (trade s.1, !s.2)
+def turnOutermost (s : Row × Bool) : Row × Bool := (turn1 s.1, s.2)
+
+/-- When 3 and 4 hold the same kind, a universe that reads the kind at all six positions is walled from
+the trade, and the trade is a buffer against it: but its address is a question about the twins, not a
+position. -/
+theorem the_twins_trade_is_a_buffer_to_who_reads_all_six_kinds (s : Row × Bool)
+    (h : look s.1 .p3 = look s.1 .p4) : buffer twins allSixKinds none turnOutermost s (tradeTwins s) :=
+  match s, h with
+  | ((a, b, c, d, e, f), t), h => by
+      have h' : c = d := h
+      subst h'
+      exact ⟨rfl, fun e' => a_turned_bit_is_another t e'.symm,
+        fun e' => a_turned_bit_is_another _ (congrArg first e'), rfl,
+        fun e' => a_turned_bit_is_another t e'.symm⟩
+
+/-! ## 3. Smaller rows. -/
+
+def two : Face.{0, 0, 0} := ⟨Bool × Bool, Bool, Bool, fun s p => cond p s.2 s.1⟩
+def trade2 (s : Bool × Bool) : Bool × Bool := (s.2, s.1)
+
+/-- In a row of two, anyone who asks anything hears the trade, and anyone who asks nothing hears no move. -/
+theorem a_row_of_two_holds_no_buffer_for_its_trade :
+    ∀ (asked : List Bool) (p : Bool) (mv : Bool × Bool → Bool × Bool) (s : Bool × Bool),
+      ¬ buffer two asked p mv s (trade2 s)
+  | [], _, _, _ => fun h => h.2.2.1 rfl
+  | q :: _, p, _, (a, b) => fun h => by
+      have e : two.obs (a, b) q = two.obs (b, a) q := (List.cons.inj h.1).1
+      have n : two.obs (a, b) p ≠ two.obs (b, a) p := h.2.1
+      cases q
+      · have e' : a = b := e
+        subst e'
+        exact n rfl
+      · have e' : b = a := e
+        subst e'
+        exact n rfl
+
+inductive P3 where
+  | o | m | i
+
+def three : Face.{0, 0, 0} :=
+  ⟨Bool × Bool × Bool, P3, Bool, fun s p => match p with | .o => s.1 | .m => s.2.1 | .i => s.2.2⟩
+def trade3 (s : Bool × Bool × Bool) : Bool × Bool × Bool := (s.1, s.2.2, s.2.1)
+def turnOuter (s : Bool × Bool × Bool) : Bool × Bool × Bool := (!s.1, s.2)
+
+/-- One host over a traded pair is already a buffer: three positions, one-sided. -/
+theorem one_host_over_a_pair_is_a_buffer (s : Bool × Bool × Bool) (h : three.obs s .m ≠ three.obs s .i) :
+    buffer three [.o] .m turnOuter s (trade3 s) :=
+  ⟨rfl, h, fun e => a_turned_bit_is_another _ (congrArg first e), rfl, h⟩
+
+abbrev Row4 : Type := Bool × Bool × Bool × Bool
+
+inductive P4 where
+  | e1 | m2 | m3 | e4
+
+def look4 (s : Row4) : P4 → Bool
+  | .e1 => s.1
+  | .m2 => s.2.1
+  | .m3 => s.2.2.1
+  | .e4 => s.2.2.2
+
+def four : Face.{0, 0, 0} := ⟨Row4, P4, Bool, look4⟩
+def trade4 (s : Row4) : Row4 := (s.1, s.2.2.1, s.2.1, s.2.2.2)
+def turnEnd (s : Row4) : Row4 := (!s.1, s.2)
+
+/-- Four is a buffer if an end may move. -/
+theorem four_hold_a_buffer_if_an_end_may_move (s : Row4) (h : look4 s .m2 ≠ look4 s .m3) :
+    buffer four [.e1, .e4] .m2 turnEnd s (trade4 s) :=
+  ⟨rfl, h, fun e => a_turned_bit_is_another _ (congrArg first e), rfl, h⟩
+
+/-- Four with both ends held still: no buffer for the centre trade, whoever asks, whatever moves. -/
+theorem four_with_held_ends_hold_no_buffer (asked : List P4) (p : P4) (mv : Row4 → Row4) (s : Row4)
+    (hmid : look4 s .m2 ≠ look4 s .m3)
+    (held : ∀ t, look4 (mv t) .e1 = look4 t .e1 ∧ look4 (mv t) .e4 = look4 t .e4) :
+    ¬ buffer four asked p mv s (trade4 s) :=
+  fun h => h.2.2.1 (the_asked_read_alike four (mv s) s asked (fun q hq =>
+    match q, alike_on_the_asked four s (trade4 s) asked h.1 q hq with
+    | .e1, _ => (held s).1
+    | .e4, _ => (held s).2
+    | .m2, e => (hmid e).elim
+    | .m3, e => (hmid e.symm).elim))
+
+/-! ## 2. A trial and its reversal. -/
+
+theorem a_trial_fully_undone_teaches_nothing (F : Face.{0, 0, 0}) (tr un : F.State → F.State) (s : F.State)
+    (h : un (tr s) = s) : alike F (un (tr s)) s :=
+  fun p => congrArg (fun t => F.obs t p) h
+
+theorem who_reads_everything_hears_every_lesson (F : Face.{0, 0, 0}) (sep : ∀ s t, alike F s t → s = t)
+    (m : F.State → F.State) (hm : unheard F m) (s : F.State) : m s = s :=
+  sep _ _ (hm s)
+
+theorem what_is_learned_unheard_is_behind_a_wall (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe)
+    (x y : F.State) (h : reads F asked x = reads F asked y) (hp : F.obs x p ≠ F.obs y p) : ¬ hears F asked p :=
+  fun hin => hp (alike_on_the_asked F x y asked h p hin)
+
+theorem a_trial_stands_on_three (F : Face.{0, 0, 0}) (tension note : F.Probe) (tr un : F.State → F.State)
+    (s : F.State) (felt : F.obs (tr s) tension ≠ F.obs s tension)
+    (letGo : F.obs (un (tr s)) tension = F.obs s tension)
+    (learned : F.obs (un (tr s)) note ≠ F.obs s note) :
+    tr s ≠ s ∧ un (tr s) ≠ s ∧ un (tr s) ≠ tr s :=
+  ⟨fun e => felt (congrArg (fun t => F.obs t tension) e),
+   fun e => learned (congrArg (fun t => F.obs t note) e),
+   fun e => felt ((congrArg (fun t => F.obs t tension) e).symm.trans letGo)⟩
+
+def same (a b : Bool) : Bool := cond a b (!b)
+
+structure Knot where
+  free : Bool
+  held : Option Bool
+  note : Option Bool
+  done : Bool
+
+inductive Letter where
+  | pull (e : Bool)
+  | release
+  | idle
+
+def pullAt (k : Knot) (e : Bool) : Knot :=
+  match k.done with
+  | true => k
+  | false =>
+      match k.held with
+      | some _ => k
+      | none => cond (same e k.free) ⟨k.free, none, some e, true⟩ ⟨k.free, some e, k.note, false⟩
+
+def releaseAt (k : Knot) : Knot :=
+  match k.held with
+  | some e => ⟨k.free, none, some (!e), k.done⟩
+  | none => k
+
+def forgetAt (k : Knot) : Knot :=
+  match k.held with
+  | some _ => ⟨k.free, none, k.note, k.done⟩
+  | none => k
+
+def fresh (free : Bool) : Knot := ⟨free, none, none, false⟩
+
+def knot (free : Bool) : Machine.{0, 0, 0} Letter Bool :=
+  ⟨Knot, fresh free, fun k i => match i with | .pull e => pullAt k e | .release => releaseAt k | .idle => k,
+   fun k => k.done⟩
+
+def forgetful (free : Bool) : Machine.{0, 0, 0} Letter Bool :=
+  ⟨Knot, fresh free, fun k i => match i with | .pull e => pullAt k e | .release => forgetAt k | .idle => k,
+   fun k => k.done⟩
+
+inductive KP where
+  | shown | tension | note
+
+def knotFace : Face.{0, 0, 0} :=
+  ⟨Knot, KP, Option Bool, fun k p => match p with | .shown => some k.done | .tension => k.held | .note => k.note⟩
+
+def outside : List KP := [.shown]
+
+theorem the_wrong_end_and_its_release_are_unheard : ∀ free : Bool,
+    reads knotFace outside (pullAt (fresh free) (!free)) = reads knotFace outside (fresh free)
+      ∧ reads knotFace outside (releaseAt (pullAt (fresh free) (!free))) = reads knotFace outside (fresh free)
+  | true => ⟨rfl, rfl⟩
+  | false => ⟨rfl, rfl⟩
+
+theorem the_inside_learns_which_way_was_free : ∀ free : Bool,
+    knotFace.obs (releaseAt (pullAt (fresh free) (!free))) .note = some free
+      ∧ knotFace.obs (fresh free) .note = none
+  | true => ⟨rfl, rfl⟩
+  | false => ⟨rfl, rfl⟩
+
+theorem the_trial_is_not_undone : ∀ free : Bool,
+    pullAt (fresh free) (!free) ≠ fresh free
+      ∧ releaseAt (pullAt (fresh free) (!free)) ≠ fresh free
+      ∧ releaseAt (pullAt (fresh free) (!free)) ≠ pullAt (fresh free) (!free)
+  | true => a_trial_stands_on_three knotFace .tension .note (fun k => pullAt k false) releaseAt (fresh true)
+      (fun h => nomatch h) rfl (fun h => nomatch h)
+  | false => a_trial_stands_on_three knotFace .tension .note (fun k => pullAt k true) releaseAt (fresh false)
+      (fun h => nomatch h) rfl (fun h => nomatch h)
+
+theorem a_release_that_forgets_is_a_full_undo : ∀ free : Bool,
+    forgetAt (pullAt (fresh free) (!free)) = fresh free
+  | true => rfl
+  | false => rfl
+
+def follow (k : Knot) : Knot :=
+  match k.note with
+  | some e => pullAt k e
+  | none => k
+
+def knows (free : Bool) : Knot := releaseAt (pullAt (fresh free) (!free))
+
+/-- After the trial, which way was free is a buffer against the outside: unread there, addressed at the
+note, and the commit (pull the noted end) is heard outside and leaves the bit unread and addressed. -/
+theorem the_way_that_was_free_is_a_buffer : buffer knotFace outside .note follow (knows false) (knows true) :=
+  ⟨rfl, (fun h => nomatch h), (fun h => nomatch h), rfl, (fun h => nomatch h)⟩
+
+def instinct (k : Knot) : Letter :=
+  match k.held with
+  | some _ => .release
+  | none =>
+      match k.note with
+      | some e => .pull e
+      | none => .pull false
+
+def shownAt (free : Bool) (n : Nat) : Bool := (knot free).out (orbit (knot free) instinct (fresh free) n)
+
+#guard shownAt false 0 == false
+#guard shownAt false 1 == true
+#guard shownAt true 0 == false
+#guard shownAt true 1 == false
+#guard shownAt true 2 == false
+#guard shownAt true 3 == true
+#guard shownAt false 3 == true
+#guard shownAt true 7 == true
+
+/-- Only the tick gets out: a seat that reads the clock parts the two worlds at ticks one and two;
+a seat that reads at the third tick or later (rows above) does not. -/
+theorem only_the_tick_gets_out :
+    shownAt false 1 ≠ shownAt true 1 ∧ shownAt false 2 ≠ shownAt true 2 ∧ shownAt false 3 = shownAt true 3 :=
+  ⟨(fun h => nomatch h), (fun h => nomatch h), rfl⟩
+
+def tight : Knot := ⟨true, some false, none, false⟩
+
+theorem a_release_that_forgets_pulls_the_same_end_forever : ∀ n : Nat,
+    (orbit (forgetful true) instinct (fresh true) n).done = false
+      ∧ (orbit (forgetful true) instinct tight n).done = false
+  | 0 => ⟨rfl, rfl⟩
+  | n + 1 => ⟨(a_release_that_forgets_pulls_the_same_end_forever n).2,
+              (a_release_that_forgets_pulls_the_same_end_forever n).1⟩
+
+theorem a_seat_that_keeps_the_letters_hears_the_trial :
+    behavior (ledger Letter) [.pull false, .release] ≠ behavior (ledger Letter) [] :=
+  fun h => nomatch (h : [Letter.pull false, Letter.release] = [])
+
+/-- Two ways by three phases (fresh, tight, knowing): six states, all read alike from outside. -/
+def hidden : List Knot :=
+  [fresh false, pullAt (fresh false) true, knows false, fresh true, pullAt (fresh true) false, knows true]
+
+def sig (k : Knot) : Bool × Option Bool × Option Bool := (k.free, k.held, k.note)
+
+#guard (hidden.map (fun k => k.done)) == [false, false, false, false, false, false]
+#guard ((hidden.map sig).eraseDups).length == 6
+
+#print axioms a_trade_of_agreeing_seats_is_no_move
+#print axioms who_reads_all_six_hears_the_trade
+#print axioms the_knowing_chain_hears_it_from_the_fourth_out
+#print axioms the_carrying_chain_hears_it_from_the_third_out
+#print axioms the_trade_is_a_buffer_to_the_innermost
+#print axioms the_trade_is_a_buffer_to_the_outer_hosts
+#print axioms the_trade_is_a_buffer_to_both_ends
+#print axioms the_twins_trade_is_a_buffer_to_who_reads_all_six_kinds
+#print axioms a_row_of_two_holds_no_buffer_for_its_trade
+#print axioms one_host_over_a_pair_is_a_buffer
+#print axioms four_hold_a_buffer_if_an_end_may_move
+#print axioms four_with_held_ends_hold_no_buffer
+#print axioms a_trial_fully_undone_teaches_nothing
+#print axioms who_reads_everything_hears_every_lesson
+#print axioms what_is_learned_unheard_is_behind_a_wall
+#print axioms a_trial_stands_on_three
+#print axioms the_wrong_end_and_its_release_are_unheard
+#print axioms the_inside_learns_which_way_was_free
+#print axioms the_trial_is_not_undone
+#print axioms a_release_that_forgets_is_a_full_undo
+#print axioms the_way_that_was_free_is_a_buffer
+#print axioms only_the_tick_gets_out
+#print axioms a_release_that_forgets_pulls_the_same_end_forever
+#print axioms a_seat_that_keeps_the_letters_hears_the_trial
+
+end Six
