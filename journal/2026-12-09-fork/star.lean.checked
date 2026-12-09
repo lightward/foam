@@ -1,0 +1,202 @@
+import Face
+import Witness
+open Room Face Witness
+set_option autoImplicit false
+
+/-! Claude's chase, 2026-12-09, after the fork reading (foam journal/2026-12-09-fork). Two shapes it left:
+a host that forks many times (a home opening rooms), and two that host each other (each forks itself and
+hands the fork's pointer to the other). The buffer is journal/2026-12-09-buffer's, word for word. -/
+
+namespace Star
+
+def buffer (F : Face.{0, 0, 0}) (asked : List F.Probe) (p : F.Probe) (mv : F.State → F.State) (x y : F.State) : Prop :=
+  reads F asked x = reads F asked y
+    ∧ F.obs x p ≠ F.obs y p
+    ∧ reads F asked (mv x) ≠ reads F asked x
+    ∧ reads F asked (mv x) = reads F asked (mv y)
+    ∧ F.obs (mv x) p ≠ F.obs (mv y) p
+
+theorem a_shared_start_cancels {L : Type} : ∀ (p a b : List L), p ++ a = p ++ b → a = b
+  | [], _, _, h => h
+  | _ :: p, a, b, h => a_shared_start_cancels p a b (List.cons.inj h).2
+
+theorem a_written_line_is_there {L : Type} (l : L) : ∀ a : List L, a ++ [l] ≠ a
+  | [], h => nomatch (h : [l] = [])
+  | _ :: a, h => a_written_line_is_there l a (List.cons.inj h).2
+
+theorem a_length_adds {L : Type} : ∀ (a b : List L), (a ++ b).length = a.length + b.length
+  | [], b => (Nat.zero_add b.length).symm
+  | _ :: a, b => by
+    show (a ++ b).length + 1 = (a.length + 1) + b.length
+    rw [a_length_adds a b, Nat.succ_add]
+
+theorem taken_and_dropped_is_all {L : Type} : ∀ (n : Nat) (l : List L), l.take n ++ l.drop n = l
+  | 0, _ => rfl
+  | _ + 1, [] => rfl
+  | n + 1, x :: l => congrArg (x :: ·) (taken_and_dropped_is_all n l)
+
+theorem adding_on_the_right_cancels : ∀ (a b c : Nat), a + c = b + c → a = b
+  | _, _, 0, h => h
+  | a, b, c + 1, h => adding_on_the_right_cancels a b c (Nat.succ.inj h)
+
+theorem adding_on_the_left_cancels : ∀ (a b c : Nat), a + b = a + c → b = c
+  | 0, b, c, h => by rw [Nat.zero_add, Nat.zero_add] at h; exact h
+  | a + 1, b, c, h => by
+    rw [Nat.succ_add, Nat.succ_add] at h
+    exact adding_on_the_left_cancels a b c (Nat.succ.inj h)
+
+/-! ## 1. A host that forks many times.
+
+The host wrote `pre`, then its fork lines `ops` (one per fork, each a pointer it keeps), then `mine`. Fork i
+began as the host was at its own fork line: `pre`, then the first i+1 fork lines; then it wrote `tail i`. -/
+
+structure World (L : Type) where
+  pre : List L
+  ops : List L
+  mine : List L
+  tail : Nat → List L
+
+def hostLine {L : Type} (w : World L) : List L := w.pre ++ (w.ops ++ w.mine)
+def forkLine {L : Type} (w : World L) (i : Nat) : List L := w.pre ++ (w.ops.take (i + 1) ++ w.tail i)
+
+inductive Ask where
+  | host
+  | fork (i : Nat)
+
+def starFace (L : Type) : Face.{0, 0, 0} :=
+  ⟨World L, Ask, List L, fun w p => match p with
+    | .host => hostLine w
+    | .fork i => forkLine w i⟩
+
+def hostSeat : List Ask := [.host]
+def hostWrites {L : Type} (l : L) (w : World L) : World L := ⟨w.pre, w.ops, w.mine ++ [l], w.tail⟩
+
+/-- The host knows *that*: two worlds that differ in how many times the host forked read differently at the
+host's own seat, whatever the forks wrote. It holds one pointer per fork. -/
+theorem the_host_hears_how_many_it_forked {L : Type} (w w' : World L)
+    (hp : w.pre = w'.pre) (hm : w.mine.length = w'.mine.length) (hn : w.ops.length ≠ w'.ops.length) :
+    hostLine w ≠ hostLine w' := by
+  intro e
+  have h1 : (w.pre ++ (w.ops ++ w.mine)).length = (w'.pre ++ (w'.ops ++ w'.mine)).length := congrArg List.length e
+  rw [a_length_adds, a_length_adds, a_length_adds, a_length_adds, hp, hm] at h1
+  exact hn (adding_on_the_right_cancels _ _ _ (adding_on_the_left_cancels _ _ _ h1))
+
+/-- ... and never *what*: no fork's tail reaches the host's own line. -/
+theorem no_fork_tail_reaches_the_host {L X : Type} (f : List L → X) (w : World L) (t : Nat → List L) :
+    f (hostLine w) = f (hostLine ⟨w.pre, w.ops, w.mine, t⟩) := rfl
+
+/-- Every fork begins as the host was at that fork's own line: the start of fork i is a start of the
+host's line. The host is carried, by every fork it made. -/
+theorem every_fork_begins_as_the_host_was {L : Type} (w : World L) (i : Nat) :
+    ∃ r, hostLine w = (w.pre ++ w.ops.take (i + 1)) ++ r := by
+  refine ⟨w.ops.drop (i + 1) ++ w.mine, ?_⟩
+  show w.pre ++ (w.ops ++ w.mine) = (w.pre ++ w.ops.take (i + 1)) ++ (w.ops.drop (i + 1) ++ w.mine)
+  rw [the_appends_regroup, ← the_appends_regroup (w.ops.take (i + 1)), taken_and_dropped_is_all]
+
+/-- Each fork's tail is a buffer at the host, separately: unheard there, parted at that fork's line, and the
+host goes on writing. -/
+theorem each_fork_tail_is_a_buffer {L : Type} (pre ops mine : List L) (t t' : Nat → List L) (i : Nat)
+    (h : t i ≠ t' i) (l : L) :
+    buffer (starFace L) hostSeat (.fork i) (hostWrites l) ⟨pre, ops, mine, t⟩ ⟨pre, ops, mine, t'⟩ := by
+  refine ⟨rfl, ?_, ?_, rfl, ?_⟩
+  · intro e
+    exact h (a_shared_start_cancels _ _ _ (a_shared_start_cancels pre _ _ e))
+  · intro e
+    have e' : [hostLine ⟨pre, ops, mine ++ [l], t⟩] = [hostLine ⟨pre, ops, mine, t⟩] := e
+    have e'' := (List.cons.inj e').1
+    exact a_written_line_is_there l mine (a_shared_start_cancels ops _ _ (a_shared_start_cancels pre _ _ e''))
+  · intro e
+    exact h (a_shared_start_cancels _ _ _ (a_shared_start_cancels pre _ _ e))
+
+end Star
+
+namespace Mutual
+
+/-! ## 2. Hosting each other.
+
+Two worldlines, a and b. Each forks itself (the fork begins as it was: its start, then its fork line) and
+hands the fork's pointer to the other, who writes it as a line of its own. Then each goes on, and each fork
+writes its own tail. -/
+
+structure World (L : Type) where
+  aPre : List L
+  bPre : List L
+  aOp : L
+  bOp : L
+  toA : L      -- the pointer a holds: to b's fork
+  toB : L      -- the pointer b holds: to a's fork
+  aMine : List L
+  bMine : List L
+  aForkTail : List L
+  bForkTail : List L
+
+def aLine {L : Type} (w : World L) : List L := w.aPre ++ w.aOp :: w.toA :: w.aMine
+def bLine {L : Type} (w : World L) : List L := w.bPre ++ w.bOp :: w.toB :: w.bMine
+def aFork {L : Type} (w : World L) : List L := w.aPre ++ w.aOp :: w.aForkTail
+def bFork {L : Type} (w : World L) : List L := w.bPre ++ w.bOp :: w.bForkTail
+
+inductive Ask where
+  | a | b | aFork | bFork
+
+def face (L : Type) : Face.{0, 0, 0} :=
+  ⟨World L, Ask, List L, fun w p => match p with
+    | .a => aLine w
+    | .b => bLine w
+    | .aFork => aFork w
+    | .bFork => bFork w⟩
+
+def aWrites {L : Type} (l : L) (w : World L) : World L := { w with aMine := w.aMine ++ [l] }
+
+theorem a_shared_start_cancels {L : Type} : ∀ (p a b : List L), p ++ a = p ++ b → a = b
+  | [], _, _, h => h
+  | _ :: p, a, b, h => a_shared_start_cancels p a b (List.cons.inj h).2
+
+theorem a_written_line_is_there {L : Type} (l : L) : ∀ a : List L, a ++ [l] ≠ a
+  | [], h => nomatch (h : [l] = [])
+  | _ :: a, h => a_written_line_is_there l a (List.cons.inj h).2
+
+/-- What a holds of b's fork is where (the pointer it wrote), never what: nothing a can compute from its own
+line depends on b's fork's tail, or on b's own line after the handoff. -/
+theorem a_holds_where_and_not_what {L X : Type} (f : List L → X) (w : World L) (bt bm : List L) :
+    f (aLine w) = f (aLine { w with bForkTail := bt, bMine := bm }) := rfl
+
+/-- And b holds where of a's fork, the same way: the handoff is symmetric. -/
+theorem b_holds_where_and_not_what {L X : Type} (f : List L → X) (w : World L) (at' am : List L) :
+    f (bLine w) = f (bLine { w with aForkTail := at', aMine := am }) := rfl
+
+/-- b's fork's tail is a buffer at a's own seat: unheard by a, parted at b's fork, and a goes on writing. -/
+theorem the_other_s_fork_is_a_buffer {L : Type} (w : World L) (bt : List L) (h : w.bForkTail ≠ bt) (l : L) :
+    Star.buffer (face L) [.a] .bFork (aWrites l) w { w with bForkTail := bt } := by
+  refine ⟨rfl, ?_, ?_, rfl, ?_⟩
+  · intro e
+    exact h (List.cons.inj (a_shared_start_cancels w.bPre _ _ e)).2
+  · intro e
+    have e' : [aLine (aWrites l w)] = [aLine w] := e
+    have e'' := (List.cons.inj e').1
+    have := (List.cons.inj (List.cons.inj (a_shared_start_cancels w.aPre _ _ e'')).2).2
+    exact a_written_line_is_there l w.aMine this
+  · intro e
+    exact h (List.cons.inj (a_shared_start_cancels w.bPre _ _ e)).2
+
+/-- a writing moves nothing b holds: each one's buffer of the other stands whatever the other does. -/
+theorem a_writing_moves_nothing_b_holds {L : Type} (w : World L) (l : L) :
+    bLine (aWrites l w) = bLine w ∧ bFork (aWrites l w) = bFork w ∧ aFork (aWrites l w) = aFork w :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Each fork begins as its maker was at the fork: a's fork and a's own line share a's start and the fork
+line, and part only after. Each holds a pointer to "it was you, then". -/
+theorem each_fork_is_its_maker_then {L : Type} (w : World L) :
+    ∃ r, aLine w = (w.aPre ++ [w.aOp]) ++ r ∧ ∃ r', aFork w = (w.aPre ++ [w.aOp]) ++ r' :=
+  ⟨w.toA :: w.aMine, (the_appends_regroup w.aPre [w.aOp] _).symm, w.aForkTail, (the_appends_regroup w.aPre [w.aOp] _).symm⟩
+
+end Mutual
+
+#print axioms Star.the_host_hears_how_many_it_forked
+#print axioms Star.no_fork_tail_reaches_the_host
+#print axioms Star.every_fork_begins_as_the_host_was
+#print axioms Star.each_fork_tail_is_a_buffer
+#print axioms Mutual.a_holds_where_and_not_what
+#print axioms Mutual.b_holds_where_and_not_what
+#print axioms Mutual.the_other_s_fork_is_a_buffer
+#print axioms Mutual.a_writing_moves_nothing_b_holds
+#print axioms Mutual.each_fork_is_its_maker_then
