@@ -1,0 +1,203 @@
+import Face
+import Rest
+open Room Face Rest
+set_option autoImplicit false
+
+namespace Turn
+
+def swapAt : Nat → List Nat → List Nat
+  | 0, x :: y :: l => y :: x :: l
+  | 0, l => l
+  | _ + 1, [] => []
+  | i + 1, x :: l => x :: swapAt i l
+
+def flipSense (c : Nat × Bool) : Nat × Bool := (c.1, !c.2)
+
+def row (n : Nat) : Machine.{0, 0, 0} (Nat × Bool) (List Nat) :=
+  ⟨List Nat, List.range n, fun s c => swapAt c.1 s, fun s => s⟩
+
+def winds (n : Nat) : Machine.{0, 0, 0} (Nat × Bool) (List Nat × Nat × Nat) :=
+  ⟨List Nat × Nat × Nat, (List.range n, 0, 0),
+   fun s c => (swapAt c.1 s.1, cond c.2 (s.2.1 + 1) s.2.1, cond c.2 s.2.2 (s.2.2 + 1)), fun s => s⟩
+
+def shown (n : Nat) : Machine.{0, 0, 0} (Nat × Bool) (List Nat) := revoice (fun o => o.1) (winds n)
+
+def faceOfWord (n : Nat) (u : List (Nat × Bool)) : List Nat := behavior (shown n) u
+def windingOf (n : Nat) (u : List (Nat × Bool)) : Nat × Nat := (behavior (winds n) u).2
+def stateTape (n : Nat) (u : List (Nat × Bool)) : List (List Nat) :=
+  met (park (remembering (row n)) (atTheDoor (List.range n) ([] : List (List Nat))) u)
+
+def over : Nat × Bool := (2, true)
+def under : Nat × Bool := (2, false)
+def twice : List (Nat × Bool) := [over, over]
+def thereAndBack : List (Nat × Bool) := [over, under]
+def home6 : List Nat := faceOfWord 6 []
+
+#guard faceOfWord 6 [over] == [0, 1, 3, 2, 4, 5]
+#guard faceOfWord 6 [over] == faceOfWord 6 [under]
+#guard stateTape 6 [over] == stateTape 6 [under]
+#guard windingOf 6 [over] == (1, 0)
+#guard windingOf 6 [under] == (0, 1)
+#guard faceOfWord 6 twice == home6
+#guard faceOfWord 6 thereAndBack == home6
+#guard stateTape 6 twice == stateTape 6 thereAndBack
+#guard windingOf 6 twice == (2, 0)
+#guard windingOf 6 thereAndBack == (1, 1)
+
+def below (x : Nat) : List Nat → Nat
+  | [] => 0
+  | y :: l => cond (Nat.blt y x) 1 0 + below x l
+
+def inversions : List Nat → Nat
+  | [] => 0
+  | x :: l => below x l + inversions l
+
+def leftHanded (l : List Nat) : Bool := oddNat (inversions l)
+
+def wordsOver {A : Type} (ls : List A) : Nat → List (List A)
+  | 0 => [[]]
+  | k + 1 => joinMap (fun w => ls.map (fun a => a :: w)) (wordsOver ls k)
+
+def letters (n : Nat) : List (Nat × Bool) :=
+  joinMap (fun i => [(i, true), (i, false)]) (List.range (n - 1))
+
+def upTo {A : Type} (ls : List A) (k : Nat) : List (List A) :=
+  joinMap (wordsOver ls) (List.range (k + 1))
+
+def orders3 : List (List Nat) := perms [0, 1, 2]
+
+def everyTradeSwapsTheHand : Bool :=
+  orders3.all (fun p => [0, 1].all (fun i => leftHanded (swapAt i p) != leftHanded p))
+
+def theFaceHearsTheWindingModTwo : Bool :=
+  (upTo (letters 3) 5).all (fun u =>
+    leftHanded (faceOfWord 3 u) == oddNat ((windingOf 3 u).1 + (windingOf 3 u).2))
+
+def theFaceHearsNoSense : Bool :=
+  (upTo (letters 3) 5).all (fun u => faceOfWord 3 u == faceOfWord 3 (u.map flipSense))
+
+#guard orders3.length == 6
+#guard everyTradeSwapsTheHand
+#guard theFaceHearsTheWindingModTwo
+#guard theFaceHearsNoSense
+
+def mirrorLetter (c : Nat × Bool) : Nat × Bool := (4 - c.1, !c.2)
+def turnLetter (c : Nat × Bool) : Nat × Bool := (4 - c.1, c.2)
+def reflect (l : List Nat) : List Nat := l.reverse.map (fun x => 5 - x)
+def swapPair (p : Nat × Nat) : Nat × Nat := (p.2, p.1)
+
+def placesTheMirrorKeeps : List Nat := (List.range 5).filter (fun i => 4 - i == i)
+
+def theMirrorCarriesTheFace : Bool :=
+  (upTo (letters 6) 3).all (fun u => faceOfWord 6 (u.map mirrorLetter) == reflect (faceOfWord 6 u))
+
+def theMirrorReversesTheWinding : Bool :=
+  (upTo (letters 6) 3).all (fun u => windingOf 6 (u.map mirrorLetter) == swapPair (windingOf 6 u))
+
+def theTurnKeepsTheWinding : Bool :=
+  (upTo (letters 6) 3).all (fun u =>
+    faceOfWord 6 (u.map turnLetter) == reflect (faceOfWord 6 u) && windingOf 6 (u.map turnLetter) == windingOf 6 u)
+
+#guard placesTheMirrorKeeps == [2]
+#guard mirrorLetter over == under
+#guard turnLetter over == over
+#guard theMirrorCarriesTheFace
+#guard theMirrorReversesTheWinding
+#guard theTurnKeepsTheWinding
+
+def mirrorSix : List Nat := [0, 1, 2, 2, 1, 0]
+def ticket : List Nat := [1, 2, 2, 2, 2, 1]
+def mirrorFour : List Nat := [0, 1, 1, 0]
+def unheardTrades (l : List Nat) : List Nat := (List.range (l.length - 1)).filter (fun i => swapAt i l == l)
+def countOf (x : Nat) (l : List Nat) : Nat := (l.filter (fun y => y == x)).length
+def countsOf (l : List Nat) : List Nat := (List.range 3).map (fun x => countOf x l)
+def tradesUnheardAtTheCounts (l : List Nat) : List Nat :=
+  (List.range (l.length - 1)).filter (fun i => countsOf (swapAt i l) == countsOf l)
+
+#guard unheardTrades mirrorSix == [2]
+#guard tradesUnheardAtTheCounts mirrorSix == [0, 1, 2, 3, 4]
+#guard unheardTrades ticket == [1, 2, 3]
+#guard unheardTrades mirrorFour == [1]
+
+theorem a_tape_keeps_only_what_the_step_heard {I O W : Type} (m : Machine.{0, 0, 0} I O) (f : I → I)
+    (hf : ∀ s i, m.step s (f i) = m.step s i) (w0 : W) (σ : door m.S W → W) :
+    ∀ (u : List I) (d : door m.S W), park (tend m w0 σ) d (u.map f) = park (tend m w0 σ) d u
+  | [], _ => rfl
+  | i :: u, d => by
+      show park (tend m w0 σ) (atTheDoor (m.step (face d) (f i)) (σ d)) (u.map f)
+        = park (tend m w0 σ) (atTheDoor (m.step (face d) i) (σ d)) u
+      rw [hf]
+      exact a_tape_keeps_only_what_the_step_heard m f hf w0 σ u _
+
+theorem no_record_over_the_row_keeps_the_sense {W : Type} (n : Nat) (w0 : W) (σ : door (List Nat) W → W)
+    (u : List (Nat × Bool)) (d : door (List Nat) W) :
+    park (tend (row n) w0 σ) d (u.map flipSense) = park (tend (row n) w0 σ) d u :=
+  a_tape_keeps_only_what_the_step_heard (row n) flipSense (fun _ _ => rfl) w0 σ u d
+
+theorem the_winding_rides_unread (n : Nat) :
+    ∀ (u : List (Nat × Bool)) (s : List Nat) (a b : Nat), (park (winds n) (s, a, b) u).1 = park (row n) s u
+  | [], _, _, _ => rfl
+  | c :: u, s, a, b =>
+      the_winding_rides_unread n u (swapAt c.1 s) (cond c.2 (a + 1) a) (cond c.2 b (b + 1))
+
+theorem the_wound_row_is_the_row_at_the_gap (n : Nat) :
+    alike (airGap.{0, 0, 0} (Nat × Bool) (List Nat)) (shown n) (row n) :=
+  fun u => (congrArg (shown n).out (the_revoice_moves_no_seat (fun o => o.1) (winds n) u (winds n).s0)).trans
+    (the_winding_rides_unread n u (List.range n) 0 0)
+
+theorem the_row_walks_the_flipped_word (n : Nat) :
+    ∀ (u : List (Nat × Bool)) (s : List Nat), park (row n) s (u.map flipSense) = park (row n) s u
+  | [], _ => rfl
+  | c :: u, s => the_row_walks_the_flipped_word n u (swapAt c.1 s)
+
+theorem the_face_hears_no_sense (n : Nat) (u : List (Nat × Bool)) :
+    behavior (shown n) (u.map flipSense) = behavior (shown n) u :=
+  ((the_wound_row_is_the_row_at_the_gap n) (u.map flipSense)).trans
+    ((the_row_walks_the_flipped_word n u (List.range n)).trans ((the_wound_row_is_the_row_at_the_gap n) u).symm)
+
+theorem a_trade_at_the_mirror_swaps_the_hand_and_hides_its_sense :
+    faceOfWord 6 [over] = faceOfWord 6 [under]
+      ∧ stateTape 6 [over] = stateTape 6 [under]
+      ∧ windingOf 6 [over] ≠ windingOf 6 [under]
+      ∧ everyTradeSwapsTheHand = true
+      ∧ mirrorLetter over = under ∧ placesTheMirrorKeeps = [2] :=
+  ⟨rfl, rfl, (fun h => nomatch h), rfl, rfl, rfl⟩
+
+theorem two_turns_come_home_and_only_the_winding_parts_them :
+    faceOfWord 6 twice = home6 ∧ faceOfWord 6 thereAndBack = home6
+      ∧ stateTape 6 twice = stateTape 6 thereAndBack
+      ∧ windingOf 6 twice = (2, 0) ∧ windingOf 6 thereAndBack = (1, 1) :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem the_mirror_trade_is_the_one_unheard_in_a_three_beside_its_reflection (a b c : Nat) :
+    swapAt 2 [a, b, c, c, b, a] = [a, b, c, c, b, a] ∧ unheardTrades mirrorSix = [2]
+      ∧ tradesUnheardAtTheCounts mirrorSix = [0, 1, 2, 3, 4] :=
+  ⟨rfl, rfl, rfl⟩
+
+theorem the_face_hears_the_winding_mod_two_at_three :
+    theFaceHearsTheWindingModTwo = true ∧ theFaceHearsNoSense = true := ⟨rfl, rfl⟩
+
+theorem a_mirror_reverses_the_winding_and_a_turn_keeps_it :
+    theMirrorCarriesTheFace = true ∧ theMirrorReversesTheWinding = true ∧ theTurnKeepsTheWinding = true :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- info: 'Turn.a_tape_keeps_only_what_the_step_heard' does not depend on any axioms -/
+#guard_msgs in #print axioms a_tape_keeps_only_what_the_step_heard
+/-- info: 'Turn.no_record_over_the_row_keeps_the_sense' does not depend on any axioms -/
+#guard_msgs in #print axioms no_record_over_the_row_keeps_the_sense
+/-- info: 'Turn.the_wound_row_is_the_row_at_the_gap' does not depend on any axioms -/
+#guard_msgs in #print axioms the_wound_row_is_the_row_at_the_gap
+/-- info: 'Turn.the_face_hears_no_sense' does not depend on any axioms -/
+#guard_msgs in #print axioms the_face_hears_no_sense
+/-- info: 'Turn.a_trade_at_the_mirror_swaps_the_hand_and_hides_its_sense' does not depend on any axioms -/
+#guard_msgs in #print axioms a_trade_at_the_mirror_swaps_the_hand_and_hides_its_sense
+/-- info: 'Turn.two_turns_come_home_and_only_the_winding_parts_them' does not depend on any axioms -/
+#guard_msgs in #print axioms two_turns_come_home_and_only_the_winding_parts_them
+/-- info: 'Turn.the_mirror_trade_is_the_one_unheard_in_a_three_beside_its_reflection' does not depend on any axioms -/
+#guard_msgs in #print axioms the_mirror_trade_is_the_one_unheard_in_a_three_beside_its_reflection
+/-- info: 'Turn.the_face_hears_the_winding_mod_two_at_three' does not depend on any axioms -/
+#guard_msgs in #print axioms the_face_hears_the_winding_mod_two_at_three
+/-- info: 'Turn.a_mirror_reverses_the_winding_and_a_turn_keeps_it' does not depend on any axioms -/
+#guard_msgs in #print axioms a_mirror_reverses_the_winding_and_a_turn_keeps_it
+
+end Turn
