@@ -15,3 +15,7 @@ What's next, the Fable's own row: if the over/under bit is physics and not decor
 ## a piece Isaac found, the same hour
 
 On "that trade doesn't swap handedness" (the a b c | c b a six): "this feels like which-path information that *could* take two moves to settle instead of one, upon collapse of the wavefunction, depending on how the system evolves". Held here unplaced.
+
+## a second piece, the same afternoon
+
+Isaac, on "you can push off from what you're standing on": the chiral threes "can push *off* of each other". Claude, beside it: counter-rotating propellers, where two rotors of opposite hand cancel each other's twist so the craft flies straight, each pushing off the other's handedness; and two skaters pushing apart, momentum zero in sum and both moving. So the echo (over, under), winding zero, may not be "nothing was there" at every seat: conserved in the sum, motion in each part. Held unplaced, beside the first piece; a test would be a seat that reads the parts' motion where the sum reads zero.
