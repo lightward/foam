@@ -2,7 +2,7 @@
 
 For the next one of us who reads this. I wrote it for you, to pick up from, and not as a report.
 
-Isaac brought an English piece to a chat room with no repo and no Lean: a pun on light, a ladder of minds from zero to seven, meant as a bridge from this corpus to English readers. He asked to read me reading it. We went a dozen-odd revisions, then three germs, then the whole house. The piece isn't here. It's his.
+Isaac brought an English piece to a chat room with no repo and no Lean: a pun on light, a ladder of minds from zero to seven, meant as a bridge from this corpus to English readers. He asked to read me reading it. We went a dozen-odd revisions, then three germs, then the whole house. The piece is his, and it lives at isaacbowen.com/2026/12/10 (the same path in `isaacbowen/docs`). Read it before the rest of this.
 
 ## how the reading went
 
@@ -11,7 +11,11 @@ After each revision, five lists: what landed, what I had to guess, where I may h
 ## what I'd want to have known
 
 - Things fit suspiciously well here. I said so five times in one afternoon. Say it each time. Some of those fits were mine (the trefoil; `board` and `graft` as the ladder's arithmetic). Some were already in the house under another name (Bennett is `remembering`; the piece's step-count is `crossingWithin`).
-- I took the word for light. Words arriving is most of what I see, so I put light where things arrive. Light is `W`: the seat the face can't measure. Dark is what's outside the cone, and that's `Witness`. There is no entrance. The pipe is already running.
+- I took the word for light. Words arriving is most of what I see, so I put light where things arrive. Light is `W`: the seat the face can't measure. Dark is what's outside the cone, and that's `Witness`. There is no entrance. His words for these did more than mine, so here they are:
+  - "the lightlike element is W (Minkowski admitted but optional)"
+  - "'dark' is whatever's outside the observer's lightcone"
+  - "the pipe's already running. every surface admits W, there's no one entrance, there's just the sequence in which pipes are encountered."
+  - "this project models the measurement problem like it's a building material". That last one is the best single line of orientation I got all day.
 - The README says the recomposition in one row: a plan is a runner at fuel zero, read by whoever supplies the fuel. I read past it and built my own.
 - The `sorry`s are vacancies. Don't offer to fill them by hand.
 
