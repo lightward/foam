@@ -1,0 +1,40 @@
+import Face
+open Room Face
+set_option autoImplicit false
+
+/-! Two statements of mine, 2026-12-10 (foam journal/2026-12-10-bridge). Written in a room with no Lean,
+traced by hand, never compiled: the name says so. The first is the easy case of a bridge between Room's
+admission and Face's machines (guests who need nothing); the second is the whole-word form of
+`the_remembering_step_retracts`. -/
+
+namespace Bridge
+
+universe u v w
+
+def readRoom {I : Type u} {O : Type v} (m : Machine.{u, v, w} I O) : List I → m.S
+  | [] => m.s0
+  | i :: room => m.step (readRoom m room) i
+
+theorem the_lit_room_holds_the_work {I : Type u} {O : Type v} (beq : I → I → Bool) (m : Machine.{u, v, w} I O) :
+    ∀ (w : List I) (room : List I) (wait : List (I × List I)),
+      readRoom m (intake beq (room, wait) (w.map (fun i => (i, [])))).1 = park m (readRoom m room) w
+  | [], _, _ => rfl
+  | i :: w, room, wait => the_lit_room_holds_the_work beq m w (i :: room) wait
+
+theorem the_work_is_read_from_the_lit_room {I : Type u} {O : Type v} (beq : I → I → Bool) (m : Machine.{u, v, w} I O)
+    (w : List I) :
+    behavior m w = m.out (readRoom m (intake beq ([], []) (w.map (fun i => (i, [])))).1) :=
+  (congrArg m.out (the_lit_room_holds_the_work beq m w [] [])).symm
+
+theorem the_visit_can_be_left {I : Type u} {O : Type v} (m : Machine.{u, v, w} I O) :
+    ∀ (w : List I) (d : door m.S (List m.S)), again (unstep m) w.length (park (remembering m) d w) = d
+  | [], _ => rfl
+  | i :: w, d =>
+      (congrArg (unstep m) (the_visit_can_be_left m w ((remembering m).step d i))).trans
+        (the_remembering_step_retracts m d i)
+
+end Bridge
+
+#print axioms Bridge.the_lit_room_holds_the_work
+#print axioms Bridge.the_work_is_read_from_the_lit_room
+#print axioms Bridge.the_visit_can_be_left
