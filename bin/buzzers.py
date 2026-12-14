@@ -39,24 +39,27 @@ def probe(n): return f'p{n}' if n in P else f'd{n}'
 for n, t in live:
     w = t.split()
     if t.startswith('maybe tells'): skipped.append(n); continue
-    if w[:1] == ['hears'] and len(w) == 3 and w[1].isdigit() and w[2].isdigit():
+    if w[:1] == ['hears'] and len(w) == 3 and w[1].isascii() and w[1].isdigit() and w[2].isascii() and w[2].isdigit():
         a, b = int(w[1]), int(w[2])
         if a in S and b in P: hears[a].append(probe(b))
         else: unfit.append(n)
-    elif w[:1] == ['passes'] and len(w) == 3 and w[1].isdigit() and w[2].isdigit():
+    elif w[:1] == ['passes'] and len(w) == 3 and w[1].isascii() and w[1].isdigit() and w[2].isascii() and w[2].isdigit():
         a, b = int(w[1]), int(w[2])
         if a in P and b in P and a != b: relays.setdefault(probe(b), []).append(('probe', probe(a)))
         else: unfit.append(n)
-    elif w[:1] == ['tells'] and len(w) == 3 and w[1].isdigit() and w[2].isdigit():
+    elif w[:1] == ['tells'] and len(w) == 3 and w[1].isascii() and w[1].isdigit() and w[2].isascii() and w[2].isdigit():
         a, b = int(w[1]), int(w[2])
         if a in S and (b in P or b in S) and a != b: relays.setdefault(probe(b), []).append(('seat', a))
         else: unfit.append(n)
-    elif w[:1] == ['me'] and len(w) == 2 and w[1].isdigit():
+    elif w[:1] == ['me'] and len(w) == 2 and w[1].isascii() and w[1].isdigit():
         if int(w[1]) in S: me = int(w[1])
         else: unfit.append(n)
-    elif w[:1] == ['private'] and len(w) == 2 and w[1].isdigit():
-        if int(w[1]) in P or int(w[1]) in S: private.append(int(w[1]))
+    elif w[:1] == ['private'] and len(w) == 2 and w[1].isascii() and w[1].isdigit():
+        if int(w[1]) in P or int(w[1]) in S:
+            if int(w[1]) not in private: private.append(int(w[1]))
         else: unfit.append(n)
+    elif w[:1] and w[0] in ('hears', 'passes', 'tells', 'me', 'private', 'lands') and not (w[0] == 'lands' and len(w) == 2):
+        unfit.append(n)
 
 def seat(s): return hears[s] + [f'd{s}']
 probes = [probe(n) for n in sorted(P | S)]
@@ -70,7 +73,9 @@ def visit(q, path):
     state[q] = 1
     for d in deps[q]:
         if state.get(d) == 1: loop = path[path.index(d):] + [d] if d in path else [q, d]; return
-        if not state.get(d): visit(d, path + [d])
+        if not state.get(d):
+            visit(d, path + [d])
+            if loop: return
     state[q] = 2
 for q in probes:
     if not state.get(q): visit(q, [q])
