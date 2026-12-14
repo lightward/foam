@@ -371,7 +371,7 @@ unsafe def main (args : List String) : IO Unit := do
     templatesMode args[1]! sc
     return
   if args.head? == some "pieces" then
-    -- the knobs, read from bin/Pieces.lean; the pieces themselves are derived (`templates`)
+    -- the knobs, read from tools/Pieces.lean; the pieces themselves are derived (`templates`)
     IO.println s!"budget {Pieces.budget}"
     IO.println s!"reach {Pieces.reach}"
     return

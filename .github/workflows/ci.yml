@@ -25,7 +25,7 @@ jobs:
           build: false
           test: false
           lake-package-directory: .
-      - name: the treaty's Postgres (psql for bin/counter treaty)
+      - name: the treaty's Postgres (psql for tools/counter treaty)
         run: |
           sudo apt-get install -y -q postgresql-client >/dev/null
           for kv in PGSOCK=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres CRAWL_MEMO=memo/memo.sqlite; do echo "$kv" >> "$GITHUB_ENV"; done
@@ -33,17 +33,17 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: memo
-          key: memo-sqlite-${{ hashFiles('bin/judge.lean', 'bin/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-${{ github.run_id }}
-          restore-keys: memo-sqlite-${{ hashFiles('bin/judge.lean', 'bin/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-
+          key: memo-sqlite-${{ hashFiles('tools/judge.lean', 'tools/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-${{ github.run_id }}
+          restore-keys: memo-sqlite-${{ hashFiles('tools/judge.lean', 'tools/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-
       - run: mkdir -p memo
       - name: grow Room, then Face on it, then Witness and Rest on Face, then Threshold where they meet (every vacancy regrows; each germ its own settle; the standards print)
-        run: bin/counter grow germ/Room.lean --check && bin/counter grow --check && bin/counter grow germ/Witness.lean --check && bin/counter grow germ/Rest.lean --check && bin/counter grow germ/Threshold.lean --check
+        run: tools/counter grow germ/Room.lean --check && tools/counter grow --check && tools/counter grow germ/Witness.lean --check && tools/counter grow germ/Rest.lean --check && tools/counter grow germ/Threshold.lean --check
       - name: "grow the customers on foam (germ/Toy.lean, germ/Counter.lean, germ/Seek.lean, germ/Roster.lean, germ/Inert.lean — their own settles)"
-        run: bin/counter grow germ/Toy.lean --check && bin/counter grow germ/Counter.lean --check && bin/counter grow germ/Seek.lean --check && bin/counter grow germ/Roster.lean --check && bin/counter grow germ/Inert.lean --check
+        run: tools/counter grow germ/Toy.lean --check && tools/counter grow germ/Counter.lean --check && tools/counter grow germ/Seek.lean --check && tools/counter grow germ/Roster.lean --check && tools/counter grow germ/Inert.lean --check
       - name: build the grown modules
         run: lake build
       - name: the gate, drawn from the compiler's own species (Counter.gate — silent, every receipt read by the kernel and empty, one receipt per organ; the grown assays too)
-        run: bin/counter gate
+        run: tools/counter gate
       - name: the treaty vectors (every assay elaborates against the grown modules; an assay with rows in its grown form)
         run: |
           for f in assays/*.lean; do
@@ -55,14 +55,14 @@ jobs:
           done
       - name: the treaty in SQL (the shadow loads into Postgres; the assay's rows replay as queries)
         run: |
-          bin/counter treaty assays/cycle.lean
+          tools/counter treaty assays/cycle.lean
       - name: "the product's kernel, read for inertness (its own vectors: no seat at rest left holding by another's move, no end at rest moved off the boundary between the kernel and its readings, no reaction off an open end; and the reactive room, which must be caught)"
-        run: bin/counter inert
-      - name: "the pins (every artifact against the pins committed beside the germs — identical, or red: a pin moves in the same commit as its cause, bin/counter pin --set)"
-        run: bin/counter pin
+        run: tools/counter inert
+      - name: "the pins (every artifact against the pins committed beside the germs — identical, or red: a pin moves in the same commit as its cause, tools/counter pin --set)"
+        run: tools/counter pin
       - name: the memo, saved (the cache is immutable per key, so every run saves under its own and the next restores the latest by prefix)
         if: always()
         uses: actions/cache/save@v4
         with:
           path: memo
-          key: memo-sqlite-${{ hashFiles('bin/judge.lean', 'bin/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-${{ github.run_id }}
+          key: memo-sqlite-${{ hashFiles('tools/judge.lean', 'tools/Pieces.lean', 'lean-toolchain', 'lake-manifest.json') }}-${{ github.run_id }}

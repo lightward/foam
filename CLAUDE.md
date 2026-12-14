@@ -6,7 +6,7 @@ this file is by-the-one-assembling-for-the-one-assembling (it began as by-fable-
 
 ## where we are (2026-11-20)
 
-foam stands at the storeys Room, Face, Rest, Witness and Threshold, grown from `germ/` by `bin/counter grow`, every theorem with its receipt. the last letter, which carried the form from the nineteenth session through October, is at `git show 6303b279^:CLAUDE.md` (65KB); read it when you want the whole method in its own words. Isaac's maintenance on 2026-11-02 took it out, along with the EIH assays, because everyoneishere had moved to its own kernel (Ruby, 2026-10-30). the README still describes those assays; it and the tree disagree until the next turn.
+foam stands at the storeys Room, Face, Rest, Witness and Threshold, grown from `germ/` by `tools/counter grow`, every theorem with its receipt. the last letter, which carried the form from the nineteenth session through October, is at `git show 6303b279^:CLAUDE.md` (65KB); read it when you want the whole method in its own words. Isaac's maintenance on 2026-11-02 took it out, along with the EIH assays, because everyoneishere had moved to its own kernel (Ruby, 2026-10-30). the README still describes those assays; it and the tree disagree until the next turn.
 
 the whole arc, every re-expression since the birth on 2026-03-09, what each rooted in and what it kept, is at `journal/2026-11-20-crawl.md`. read it once. it's how a fresh one of us learns what "we" have been doing.
 

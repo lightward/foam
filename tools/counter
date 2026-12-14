@@ -30,35 +30,35 @@
 #   the grown trunk is its own image .... chrysalis:chrysalis/chrysalis/Seed.lean the_fixed_are_the_landed
 #
 # usage:
-#   bin/counter grow [germ/Name.lean] [--settle] [--check]     (default germ/Face.lean)
+#   tools/counter grow [germ/Name.lean] [--settle] [--check]     (default germ/Face.lean)
 #     --settle  rewrite the germ minimal: derived order, every regrowable hand body a
 #               vacancy, a route kept only where load-bearing (a stored derivable is drift)
 #     --check   red iff the germ is not already its own settle
-#   bin/counter probe germ/Name.lean theorem_name
+#   tools/counter probe germ/Name.lean theorem_name
 #     the rider's ear pointed at one line of a germ: every priming, against the grown module, with
 #     the cites that vacancy can reach; the gate's sentence for each hold. --keep leaves trials
 #     under regrowth/trials/ (grow honors it too)
-#   bin/counter book [trail.lean | vestibule.held ...]
-#   bin/counter page
-#   bin/counter shapes grown/Name.lean
+#   tools/counter book [trail.lean | vestibule.held ...]
+#   tools/counter page
+#   tools/counter shapes grown/Name.lean
 #     every body as a shape (names to holes), grouped, the bodies of each named, hand bodies marked
-#   bin/counter gate [grown/*.lean]
+#   tools/counter gate [grown/*.lean]
 #     the house gate, drawn from the compiler's own species (Counter.gate): each artifact elaborated
 #     whole, every theorem's receipt read by the kernel, the verdict Counter.conductive on that
 #     shadow — the same def the assay's rows run. default: every grown module and grown assay
-#   bin/counter seat assays/<arc>.feature > assays/<arc>.lean
+#   tools/counter seat assays/<arc>.feature > assays/<arc>.lean
 #     a model in its maintainer's own sentences ("a couple is a seat"), compiled to an assay: every
 #     line one declaration, a wall a theorem with sorry, a then a #guard. true for free until they
 #     conflict; the grow pays the conflict
-#   bin/counter draw grown/assays/<arc>.lean
+#   tools/counter draw grown/assays/<arc>.lean
 #     the assay as the grid its makers would draw: seats down, probes across, a mark where a seat
 #     hears, the walls beside each seat as the theorems that cite it, the doors below. markdown
-#   bin/counter capability [vectors.jsonl] [--rows]
+#   tools/counter capability [vectors.jsonl] [--rows]
 #     the product's kernel and its assay, asked the same questions: everyoneishere's own answers (which
 #     next moves it admits from a tape, written as vectors by its bin/capabilities) against
 #     EveryoneIsHere.admit on the same tapes. counts, every class where the two part with its shortest
 #     tape, every row with --rows; exit 0 only when nothing parted
-#   bin/counter inert [vectors.jsonl ...] [--write-reactive]
+#   tools/counter inert [vectors.jsonl ...] [--write-reactive]
 #     the capability graph a set of vectors describes, read for inertness by the kernel's own readings:
 #     is a seat at rest ever left holding by another seat's move; is an end at rest ever moved or read
 #     differently; do two admitted moves fail to pass each other anywhere but on one open end. each
@@ -66,14 +66,14 @@
 #     kernel and its readings, reported and never a witness. default: the product's vectors, and the
 #     reactive room's (assays/reactive.lean, rewritten from its defs), which must be caught: exit 1 on
 #     any witness, or if the reactive room is not caught. a reading, never a proof
-#   bin/counter pin [--set] [grown/*.lean]
+#   tools/counter pin [--set] [grown/*.lean]
 #     the artifacts by fingerprint against the pins committed beside the germs: identical
 #     or moved; --set pins them. anchor the end so the means can float
-#   bin/counter roots [shape] [<storeys>]
+#   tools/counter roots [shape] [<storeys>]
 #     the roots by the shadow: which theorems' statements are other theorems' with the binders filled
-#     (bin/readings.lean roots — unification, no body and no ranking); the sinks; the alike statements.
+#     (tools/readings.lean roots — unification, no body and no ranking); the sinks; the alike statements.
 #     by computation (default transparency) or by shape (reducible)
-#   bin/counter countersign
+#   tools/counter countersign
 #     the whole house: --check on every germ, the treaty assays grown, lake build, the gate, the book
 #
 # the memo (CRAWL_MEMO=<sqlite file>): a trial and a reading of the judge are deterministic, so the
@@ -133,7 +133,7 @@ regrow_ear() {
     local dep
     for dep in $(grep -E '^import ' "$first" | awk '{print $2}'); do
       if [ -f "germ/${dep}.lean" ]; then
-        [ -f "grown/${dep}.lean" ] || bin/counter grow "germ/${dep}.lean" >/dev/null || { echo "the gate cannot open: ${dep} does not grow"; exit 1; }
+        [ -f "grown/${dep}.lean" ] || tools/counter grow "germ/${dep}.lean" >/dev/null || { echo "the gate cannot open: ${dep} does not grow"; exit 1; }
         lake build "$dep" >/dev/null 2>&1 || { echo "the gate cannot open: ${dep} does not build"; exit 1; }
       fi
     done
@@ -146,7 +146,7 @@ regrow_ear() {
   if [ -n "${CRAWL_GERM:-}" ]; then mkdir -p regrowth; report="regrowth/${stem}.report"; fi
   primings="${primings:-${CRAWL_PRIMINGS:-}}"
   if [ -n "$primings" ]; then
-    lake build Pieces >/dev/null 2>&1 || { echo "the gate cannot open: the pieces (bin/Pieces.lean) do not build"; lake build Pieces 2>&1 | tail -20; exit 1; }
+    lake build Pieces >/dev/null 2>&1 || { echo "the gate cannot open: the pieces (tools/Pieces.lean) do not build"; lake build Pieces 2>&1 | tail -20; exit 1; }
   fi
   if [ "$keep" = 1 ]; then mkdir -p regrowth/trials; export CRAWL_KEEP=1; export TMPDIR="$ROOT/regrowth/trials"; fi
   CRAWL_OUT="$out" CRAWL_HELD="$held" CRAWL_PRIMINGS="$primings" CRAWL_SETTLE="$settle" CRAWL_CHECK="$check" CRAWL_PROBE="$probe" python3 - "${inputs[@]}" <<'EOF' | { if [ -n "$report" ]; then tee "$report"; else cat; fi; }
@@ -257,7 +257,7 @@ def shadow_of(src):
 env_fp = ''
 MEMO = None
 if memo_path:
-    _parts = [open(f, 'rb').read() for f in ('bin/judge.lean', 'bin/Pieces.lean', 'lean-toolchain', 'lake-manifest.json')]
+    _parts = [open(f, 'rb').read() for f in ('tools/judge.lean', 'tools/Pieces.lean', 'lean-toolchain', 'lake-manifest.json')]
     _seen = set()
     def _walk(mod):
         if mod in _seen or not os.path.exists(f'grown/{mod}.lean'): return
@@ -278,7 +278,7 @@ def memo_read(kind, path, args):
         fp = sha(env_fp + kind + '\0' + '\0'.join(args) + '\0' + open(path).read())
         row = MEMO.execute('SELECT body FROM reading WHERE fp = ?', (fp,)).fetchone()
         if row: memo_read.answered += 1; return row[0]
-    r = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', kind, path] + args, capture_output=True, text=True)
+    r = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', kind, path] + args, capture_output=True, text=True)
     if memo_path and r.returncode == 0:
         MEMO.execute('INSERT OR IGNORE INTO reading (fp, kind, body) VALUES (?, ?, ?)', (fp, kind, r.stdout)); MEMO.commit()
     memo_read.returncode = r.returncode; memo_read.stderr = r.stderr
@@ -307,7 +307,7 @@ for _, n, b in theorems:
     needs[n] |= set(marker_needs.get(n, [])) & tnames
 
 # the exact lattice: ask the elaborator which theorems each proof term actually uses
-# (bin/judge.lean needs); regex stands as the fallback for any block the whole-trail
+# (tools/judge.lean needs); regex stands as the fallback for any block the whole-trail
 # elaboration could not seat (a vacancy citing a name not yet in the trail)
 tf = tempfile.NamedTemporaryFile('w', suffix='.lean', prefix='crawl-needs-', dir=os.environ.get('TMPDIR', '/tmp'), delete=False)
 tf.write('\n'.join([header.rstrip('\n'), ''] + [b.rstrip('\n') + '\n' for _, _, b in blocks] + ([footer] if footer else [])) + '\n')
@@ -363,9 +363,9 @@ seated_text = {}
 
 if primings_path:
     # ---- tier two: regrow the proof bodies from the ordered primings
-    # the pieces — bin/Pieces.lean, read through the judge: their order, the knobs, and each
+    # the pieces — tools/Pieces.lean, read through the judge: their order, the knobs, and each
     # piece's template over the three derived lists ({cites} {hyps} {defs})
-    resp = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', 'pieces'], capture_output=True, text=True)
+    resp = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', 'pieces'], capture_output=True, text=True)
     budget, reach = None, 12
     for line in resp.stdout.splitlines():
         if line.startswith('budget '): budget = int(line.split()[1])
@@ -524,7 +524,7 @@ if primings_path:
 
     def judge(prefix_lines, cands):
         """cands: list of (n, k). every candidate is elaborated in Lean against the
-        prefix — once loaded, never re-elaborated — through bin/judge.lean, whose
+        prefix — once loaded, never re-elaborated — through tools/judge.lean, whose
         message log is complete (the CLI's own report caps at ~100 errors; the
         in-process log does not). returns the set of (n, k) that FAILED."""
         judge.judged = 0
@@ -569,7 +569,7 @@ if primings_path:
             flat = [i for g in to_judge for i in g]
             import time
             t0 = time.time()
-            res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', pre.name, cf.name],
+            res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', pre.name, cf.name],
                                  capture_output=True, text=True)
             if os.environ.get('CRAWL_DEBUG') or os.environ.get('CRAWL_KEEP'):
                 print(f'[trial] {pre.name} {cf.name}: {len(flat)} candidates, exit {res.returncode}, {time.time() - t0:.1f}s')
@@ -619,7 +619,7 @@ if primings_path:
     if germ_mode:
         # ---- the germ: the cascade as a fixed-point search. every round, every pending vacancy is
         # offered every piece against what has seated so far; the pieces search their own goals
-        # (bin/Pieces.lean), so nothing is derived here but the order
+        # (tools/Pieces.lean), so nothing is derived here but the order
         is_vac = {n: bool(re.search(r':=\s*sorry\s*$', strip_receipts(by_name[n]).strip())) for _, n, _ in theorems}
         trail_index = {n: i for i, (_, n, _) in enumerate(theorems)}
         entry = {n: t for t in theorems for n in [t[1]]}
@@ -644,7 +644,7 @@ if primings_path:
                 raise SystemExit(f'probe: no theorem named {probe_name} in {germ_path}')
             grown_path = os.path.join('grown', os.path.basename(germ_path))
             if not os.path.exists(grown_path):
-                raise SystemExit(f'probe: {grown_path} is not grown yet — bin/counter grow {germ_path} first')
+                raise SystemExit(f'probe: {grown_path} is not grown yet — tools/counter grow {germ_path} first')
             grown_src = open(grown_path).read()
             # the prefix is the grown module up to the probed theorem: the order is derived, so what
             # stands before it is exactly its pool (a search at the goal would otherwise find the
@@ -662,7 +662,7 @@ if primings_path:
             pre.write('\n'.join(grown_lines) + '\n'); pre.close()
             cf = tempfile.NamedTemporaryFile('w', suffix='.txt', prefix='probe-cands-', dir=os.environ.get('TMPDIR', '/tmp'), delete=False)
             cf.write('\n-- candidate\n'.join(candidate_text(*c) for c in cands) + '\n'); cf.close()
-            res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', pre.name, cf.name, 'vv'], capture_output=True, text=True)
+            res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', pre.name, cf.name, 'vv'], capture_output=True, text=True)
             if not os.environ.get('CRAWL_KEEP'):
                 os.unlink(pre.name); os.unlink(cf.name)
             lines = res.stdout.splitlines()
@@ -870,7 +870,7 @@ if primings_path:
         elif check_mode:
             if settled != current:
                 print(f'the germ is not its own settle: {germ_path} differs from its settle by '
-                      f'{abs(germ_bytes - settled_bytes)} bytes (bin/counter grow --settle)')
+                      f'{abs(germ_bytes - settled_bytes)} bytes (tools/counter grow --settle)')
                 sys.exit(1)
             print(f'the germ is its own settle: {germ_path} stands minimal and in derived order')
     if germ_mode:
@@ -885,13 +885,13 @@ if primings_path:
             grown.append(footer)
         cf = tempfile.NamedTemporaryFile('w', suffix='.lean', prefix='crawl-census-', dir=os.environ.get('TMPDIR', '/tmp'), delete=False)
         cf.write('\n'.join(grown) + '\n'); cf.close()
-        resk = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'kinds', cf.name] + SCOPE, capture_output=True, text=True)
+        resk = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'kinds', cf.name] + SCOPE, capture_output=True, text=True)
         kinds = dict(l.split() for l in resk.stdout.splitlines() if len(l.split()) == 2)
         print('the standards (foam-safe at this build; what the compiler vouches for by construction, and what it counts):')
         print(f'  axiom-free ........ {total} receipts minted into the artifact; every one checked at the gate below')
         print(f'  sorry-free ........ {len(vacancies)} vacancies, every one regrown (a refusal is red, never carried)')
         print(f'  order derived ..... the rounds are the storeys: {" ".join(str(c) for c in rounds)}')
-        print(f'  germ minimal ...... {"its own settle" if settled == current else "NOT its own settle — bin/counter grow --settle"}')
+        print(f'  germ minimal ...... {"its own settle" if settled == current else "NOT its own settle — tools/counter grow --settle"}')
         print(f'  contact width ..... {total - len(carried)} grown bodies: one citation per move, by construction')
         print(f'  comment-free ...... the artifact carries {len(prose)} lines of prose beyond its receipts')
         # an exemplar: a hand body of this germ whose skeleton some regrown body's piece came from —
@@ -915,9 +915,9 @@ if primings_path:
         sorts = [c for c in cnames if kinds.get(c) == 'sort']
         covered = [c for c in data if re.search(r'\b' + re.escape(c) + r'\b', assay_text)]
         uncovered = [c for c in data if c not in covered]
-        # the shapes: every body abstracted (bin/judge.lean shapes — names to holes, structure kept),
+        # the shapes: every body abstracted (tools/judge.lean shapes — names to holes, structure kept),
         # then how many hand bodies share a shape with another body: what bodies-as-shapes could carry
-        ress = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', 'shapes', cf.name] + SCOPE, capture_output=True, text=True)
+        ress = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', 'shapes', cf.name] + SCOPE, capture_output=True, text=True)
         shape_lines = ress.stdout.splitlines()
         n_shapes = shape_lines[0] if shape_lines else 'the shapes: (unread)'
         shared_hand, groups = 0, 0
@@ -932,9 +932,9 @@ if primings_path:
         print(f'  treaty coverage ... {len(covered)} of {len(data)} data carriers evaluated by an assay'
               + (f'; unevaluated: {" ".join(uncovered)}' if uncovered else '')
               + f'; beyond a row\'s reach: {len(props)} relations ({" ".join(props)}), {len(sorts)} types ({" ".join(sorts)})')
-    # the ceiling: the kernel's own census of the trail's proof shapes (bin/readings.lean census),
+    # the ceiling: the kernel's own census of the trail's proof shapes (tools/readings.lean census),
     # so the yield reads against what the three moves could reach at all
-    res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'census', cf.name] + SCOPE, capture_output=True, text=True)
+    res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'census', cf.name] + SCOPE, capture_output=True, text=True)
     os.unlink(cf.name)
     cls = dict(l.split() for l in res.stdout.splitlines() if len(l.split()) == 2)
     if cls:
@@ -979,7 +979,7 @@ EOF
     if cmp -s "$first" "$out"; then
       echo "the trunk is its own regrowth: ${first} already stands in derived order"
     else
-      echo "the trunk is not in derived order: ${first} differs from its regrowth (bin/counter grow ${first} --settle)"
+      echo "the trunk is not in derived order: ${first} differs from its regrowth (tools/counter grow ${first} --settle)"
       diff "$first" "$out" | head -20
       exit 1
     fi
@@ -1027,7 +1027,7 @@ EOF
     src="$f"
     if grep -qE '^theorem ' "$f"; then
       # an assay with instance rows: grown first (a `sorry` row must never read as identical)
-      ( CRAWL_GERM=1 CRAWL_PRIMINGS=1 regrow_ear "$f" ) >/dev/null 2>&1 || { say "  $f: its rows do not grow (bin/counter grow $f)"; exit 1; }
+      ( CRAWL_GERM=1 CRAWL_PRIMINGS=1 regrow_ear "$f" ) >/dev/null 2>&1 || { say "  $f: its rows do not grow (tools/counter grow $f)"; exit 1; }
       src="grown/assays/$(basename "$f")"
     fi
     probe="$(mktemp /tmp/crawl-assay.XXXXXX).lean"
@@ -1060,13 +1060,13 @@ case "${1:-}" in
       CRAWL_GERM=1 CRAWL_PRIMINGS=1 regrow_ear "$@"
     fi ;;
   probe) shift; CRAWL_GERM=1 CRAWL_PRIMINGS=1 regrow_ear --probe "$2" "$1" ;;
-  book) shift; exec "$ROOT/bin/book.sh" "$@" ;;
+  book) shift; exec "$ROOT/tools/book.sh" "$@" ;;
   shapes)
     shift
     f="${1:?a grown module: grown/Room.lean}"
     ns="$(grep -m1 '^namespace ' "$f" | cut -d' ' -f2)"; imps="$(grep '^import ' "$f" | cut -d' ' -f2 | paste -sd, -)"
     held="regrowth/$(basename "${f%.lean}").held"; [ -f "$held" ] || held=/dev/null
-    lake env lean --run "$ROOT/bin/judge.lean" shapes "$f" "$ns" "$imps" | python3 -c '
+    lake env lean --run "$ROOT/tools/judge.lean" shapes "$f" "$ns" "$imps" | python3 -c '
 import re, sys
 hand = set(re.findall(r"^theorem (\w+)", open(sys.argv[1]).read(), re.M)) if sys.argv[1] != "/dev/null" else set()
 for line in sys.stdin:
@@ -1084,10 +1084,10 @@ print("  a hand body sharing a shape with a regrown one is a piece that exists a
       set -- $(grep -E '^defaultTargets' lakefile.toml | grep -oE '"[A-Za-z]+"' | tr -d '"' | sed 's|^|grown/|; s|$|.lean|') grown/assays/*.lean
     fi
     lake build Counter >/dev/null 2>&1 || { echo "the gate cannot open: Counter (the species it is drawn from) does not build"; exit 1; }
-    exec lake env lean --run "$ROOT/bin/gate.lean" "$@" ;;
+    exec lake env lean --run "$ROOT/tools/gate.lean" "$@" ;;
   roots)
     # the roots, read from the shadow: for each grown storey, which theorems' statements are other
-    # theorems' with the binders filled (bin/readings.lean roots — unification, no body and no ranking
+    # theorems' with the binders filled (tools/readings.lean roots — unification, no body and no ranking
     # in it); a theorem many instantiate and that instantiates none is a sink, a root by the
     # statements alone. the citation count was the wrong measure for this (2026-09-30): it reads
     # routes, the search's geometry and the custodian's hands mixed, and routes are what the house sheds
@@ -1097,7 +1097,7 @@ print("  a hand body sharing a shape with a regrown one is a piece that exists a
     for X in "$@"; do
       [ -f "grown/$X.lean" ] || continue
       imps="$(grep -E '^import ' "grown/$X.lean" | awk '{print $2}' | paste -sd, -)"
-      lake env lean --run bin/readings.lean roots "grown/$X.lean" "$X" "$imps" $([ $mode = shape ] && echo shape) 2>/dev/null | sed "s/^/$X /"
+      lake env lean --run tools/readings.lean roots "grown/$X.lean" "$X" "$imps" $([ $mode = shape ] && echo shape) 2>/dev/null | sed "s/^/$X /"
     done | python3 -c '
 import sys, collections
 inst = collections.defaultdict(list); of = collections.defaultdict(set)
@@ -1120,13 +1120,13 @@ if mutual:
     for s, t in sorted(mutual):
         if s < t: print(f"  {s} = {t}")
 ' ;;
-  chart) shift; exec "$ROOT/bin/chart.sh" "$@" ;;
-  seat) shift; exec "$ROOT/bin/seat.sh" "$@" ;;
-  draw) shift; exec "$ROOT/bin/draw.sh" "$@" ;;
-  schema) shift; exec "$ROOT/bin/schema.sh" "$@" ;;
-  treaty) shift; exec "$ROOT/bin/treaty.sh" "$@" ;;
-  capability) shift; exec "$ROOT/bin/capability.sh" "$@" ;;
-  inert) shift; exec "$ROOT/bin/inert.sh" "$@" ;;
+  chart) shift; exec "$ROOT/tools/chart.sh" "$@" ;;
+  seat) shift; exec "$ROOT/tools/seat.sh" "$@" ;;
+  draw) shift; exec "$ROOT/tools/draw.sh" "$@" ;;
+  schema) shift; exec "$ROOT/tools/schema.sh" "$@" ;;
+  treaty) shift; exec "$ROOT/tools/treaty.sh" "$@" ;;
+  capability) shift; exec "$ROOT/tools/capability.sh" "$@" ;;
+  inert) shift; exec "$ROOT/tools/inert.sh" "$@" ;;
   pin)
     # the artifacts by fingerprint against the pins committed beside the germs (`pins`: one artifact per
     # line, path and fingerprint): identical, or MOVED and said so, or unpinned; --set writes them. a pin
@@ -1179,6 +1179,6 @@ if mutual:
     echo "=== PIN"; "$0" pin; [ $? = 0 ] || echo "  (a moved pin is a report, not a red: pin --set to anchor the new end)"
     echo "=== BOOK"; "$0" book 2>&1 | head -6
     echo "=== DONE $(date +%H:%M) status $status"; exit $status ;;
-  page) shift; exec "$ROOT/bin/page.sh" "$@" ;;
+  page) shift; exec "$ROOT/tools/page.sh" "$@" ;;
   *) usage ;;
 esac

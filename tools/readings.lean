@@ -1,5 +1,5 @@
 -- the readings: the gauges of the house, read from a grown stream by the kernel — reasons, roots,
--- census, kinds, the schema. none of them is an input to a trial; they live apart from bin/judge.lean
+-- census, kinds, the schema. none of them is an input to a trial; they live apart from tools/judge.lean
 -- (the trial, and the three readings that feed it: needs, cites, templates) so that the memo's key,
 -- which folds the judge, is not moved by a gauge (2026-09-30: a roots verb added to the judge sent the
 -- house cold, locally and in CI, for a reading no trial could hear)

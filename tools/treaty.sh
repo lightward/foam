@@ -9,14 +9,14 @@ cd "$ROOT"
 assay="${1:?an assay with rows: assays/eih.lean}"
 stem="$(basename "${assay%.lean}")"
 grown="grown/assays/${stem}.lean"
-[ -f "$grown" ] || { echo "treaty: ${grown} is not grown (bin/counter grow ${assay})"; exit 1; }
+[ -f "$grown" ] || { echo "treaty: ${grown} is not grown (tools/counter grow ${assay})"; exit 1; }
 export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
 PGSOCK="${PGSOCK:-/tmp}"; PGPORT="${PGPORT:-5432}"; PGUSER="${PGUSER:-$USER}"
 q() { psql -h "$PGSOCK" -p "$PGPORT" -U "$PGUSER" -d "$1" -q -X -tA "${@:2}"; }
 db="treaty_${stem}"
 q postgres -c "DROP DATABASE IF EXISTS ${db}" >/dev/null 2>&1
 q postgres -c "CREATE DATABASE ${db}" >/dev/null || { echo "treaty: no database at ${PGSOCK}:${PGPORT}"; exit 1; }
-bin/counter schema "$grown" > "/tmp/treaty-${stem}.sql"
+tools/counter schema "$grown" > "/tmp/treaty-${stem}.sql"
 load="$(q "$db" -f "/tmp/treaty-${stem}.sql" 2>&1)"
 if echo "$load" | grep -q ERROR; then echo "treaty: the shadow does not load"; echo "$load" | grep ERROR | head -5; exit 1; fi
 python3 - "$assay" "$db" "$PGSOCK" "$PGPORT" "$PGUSER" "$grown" "/tmp/treaty-${stem}.sql" <<'PY2'
@@ -51,7 +51,7 @@ def sql_array(items, ty='integer'):
 # the shadow, as the judge reads it: tables with their fields' types, enums, seats, readers, faces
 ns = re.search(r'^namespace (\S+)', open(grown).read(), re.M).group(1)
 imports = ','.join(re.findall(r'^import (\S+)', open(grown).read(), re.M))
-rep = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'schema', grown, ns, imports], capture_output=True, text=True).stdout
+rep = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'schema', grown, ns, imports], capture_output=True, text=True).stdout
 tables, enums, seats, readers, facefns, nameprobed = {}, {}, {}, {}, {}, set()
 for l in rep.splitlines():
     p = l.split(' ')
