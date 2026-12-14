@@ -82,7 +82,7 @@ for q in probes:
 
 name = 'Desk'
 out = ['import Witness', 'open Room Face Witness', 'set_option autoImplicit false', '', f'namespace Buzzers.{name}', '']
-out.append('-- compiled by bin/buzzers.py from a room\'s buzzer lines, numbers only; ' +
+out.append('-- compiled by tools/buzzers.py from a room\'s buzzer lines, numbers only; ' +
            (f'{len(skipped)} "maybe tells" line(s) skipped (certain paths only); ' if skipped else '') +
            (f'{len(unfit)} line(s) that don\'t fit skipped' if unfit else 'every line fit'))
 if loop:

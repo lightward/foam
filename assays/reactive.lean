@@ -10,8 +10,8 @@ set_option autoImplicit false
 --                           because someone pointed at you
 --   a let-go end is taken   an ack no longer asks whether the end was let go (ackable)
 -- so a seat at rest is stirred by another's move, and an end at rest changes hands. the rows below say so in algebra
--- (neither is inert, by the same definitions the product's rows cite), and `bin/counter inert` says so of the vectors
--- this room writes (assays/reactive.capabilities.jsonl, written by `bin/counter inert --write-reactive` from these
+-- (neither is inert, by the same definitions the product's rows cite), and `tools/counter inert` says so of the vectors
+-- this room writes (assays/reactive.capabilities.jsonl, written by `tools/counter inert --write-reactive` from these
 -- defs): a check of inertness that passes this room has stopped checking
 
 namespace Reactive.Treaty

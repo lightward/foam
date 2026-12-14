@@ -5,7 +5,7 @@ admitted is written as plain vectors (one JSON line a tape: the entries, the sea
 moves were asked, the moves admitted; every other candidate was refused). this reads those lines and asks
 `EveryoneIsHere.admit`, the assay's own def, the same candidates on the same tape, and says where the two part.
 
-it is not a module: `bin/capability.sh` writes the assay's own text above this body and runs the two as one
+it is not a module: `tools/capability.sh` writes the assay's own text above this body and runs the two as one
 file, so the `admit` asked here is the assay's by construction, the way a treaty vector is read against a trail.
 
 the mapping from the product's entries onto the assay's is said in `moveOf` and `placeOf`, and nowhere else:

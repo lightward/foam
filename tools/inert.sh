@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# inert: the capability graph a set of vectors describes, read for inertness (bin/counter inert)
+# inert: the capability graph a set of vectors describes, read for inertness (tools/counter inert)
 #
-#   bin/counter inert                      the product's vectors, the vectors only a file can carry, and the reactive
+#   tools/counter inert                    the product's vectors, the vectors only a file can carry, and the reactive
 #                                          room's, which must be caught
-#   bin/counter inert vectors.jsonl ...    these vectors, each held to the property
-#   bin/counter inert --write-reactive     the reactive room's vectors, on stdout, from assays/reactive.lean
+#   tools/counter inert vectors.jsonl ...  these vectors, each held to the property
+#   tools/counter inert --write-reactive   the reactive room's vectors, on stdout, from assays/reactive.lean
 #
 # the vectors are a kernel's own answers (everyoneishere's bin/capabilities writes the product's): from each tape the
 # moves it admits, and its own readings, every end as it stands and the seats at rest, on the tape and after each
@@ -22,7 +22,7 @@
 # let-go end is taken), its vectors are committed beside it and rewritten here from its defs on every run, and the
 # default run is red if they have moved or if the reading does not catch them. exit 0 only when every vectors file
 # asked to hold shows no reaction and the reactive room is caught. a reading, never a proof: it says what was found on
-# these tapes, as of this run. the reader is bin/inert.lean, run as one file under an assay's own text
+# these tapes, as of this run. the reader is tools/inert.lean, run as one file under an assay's own text
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -51,7 +51,7 @@ probe() {
     [ "$src" = "$assay" ] && echo "set_option warn.sorry false"
     grep -vE '^import ' "$src"
     echo
-    sed "s/^open ASSAY\$/open $ns/" bin/inert.lean
+    sed "s/^open ASSAY\$/open $ns/" tools/inert.lean
   } > "$out"
   echo "$src"
 }
@@ -73,7 +73,7 @@ if [ ${#files[@]} -eq 0 ]; then
   if lake env lean --run "$tmp/write.lean" write reactive > "$tmp/reactive.jsonl" && cmp -s "$tmp/reactive.jsonl" assays/reactive.capabilities.jsonl; then
     echo "the reactive room's vectors: identical to what assays/reactive.lean writes now"
   else
-    echo "the reactive room's vectors: MOVED — assays/reactive.capabilities.jsonl is not what assays/reactive.lean writes (bin/counter inert --write-reactive)"
+    echo "the reactive room's vectors: MOVED — assays/reactive.capabilities.jsonl is not what assays/reactive.lean writes (tools/counter inert --write-reactive)"
     status=1
   fi
   files+=("react:assays/reactive.capabilities.jsonl")

@@ -8,10 +8,10 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-[ -f grown/Face.lean ] || bin/counter grow >/dev/null
+[ -f grown/Face.lean ] || tools/counter grow >/dev/null
 mkdir -p site
-BOOK="$(bin/counter book 2>&1)"
-ROOTS="$(bin/counter roots 2>&1)"
+BOOK="$(tools/counter book 2>&1)"
+ROOTS="$(tools/counter roots 2>&1)"
 BOOK="$BOOK" ROOTS="$ROOTS" python3 - <<'EOF'
 import html, os, re, subprocess, glob
 
@@ -63,16 +63,16 @@ NAV = ('<a href="/">foam</a>' + ''.join(f'<a href="/{s.lower()}.html">{s}</a>' f
        + '<a href="/compiler.html">the compiler</a><a href="https://github.com/lightward/foam">github</a>')
 
 def chart_of(path):
-    mmd = subprocess.run(['bin/counter', 'chart', path, '--laws'], capture_output=True, text=True).stdout
+    mmd = subprocess.run(['tools/counter', 'chart', path, '--laws'], capture_output=True, text=True).stdout
     if not mmd.strip(): return ''
-    return ('<section><h2>the map of relations — every law a node, an arrow for each citation the elaborator reads (bin/counter chart; without --laws the carriers join the map)</h2>'
+    return ('<section><h2>the map of relations — every law a node, an arrow for each citation the elaborator reads (tools/counter chart; without --laws the carriers join the map)</h2>'
             '<pre class="mermaid">' + html.escape(mmd) + '</pre></section>')
 
 def schema_of(path):
     if not path.startswith('grown/assays/'): return ''
-    sql = subprocess.run(['bin/counter', 'schema', path], capture_output=True, text=True).stdout
+    sql = subprocess.run(['tools/counter', 'schema', path], capture_output=True, text=True).stdout
     if not sql.strip(): return ''
-    return ('<section><h2>the data-model shadow — every structure a table, every seat a view over the columns its probes read, every wall theorem the policy it licenses (bin/counter schema)</h2>'
+    return ('<section><h2>the data-model shadow — every structure a table, every seat a view over the columns its probes read, every wall theorem the policy it licenses (tools/counter schema)</h2>'
             '<pre>' + html.escape(sql) + '</pre></section>')
 
 PINS = dict(l.split('\t') for l in open('pins').read().splitlines() if '\t' in l) if os.path.exists('pins') else {}
@@ -141,7 +141,7 @@ readme = open('README.md').read()
 index_body = (f'<section class="readme">{link_names(markdown(readme))}</section>'
               f'<section><h2>the pins — every artifact by fingerprint at this push; a stranger\'s regrowth hashes to the same bytes or says where it did not</h2>{pins_table}</section>'
               f'<section><h2>the tape — the pins\' history: one cell per artifact whose fingerprint moved at a commit, numbered, never rewritten</h2>{tape_table}</section>'
-              f'<section><h2>the treaty vectors at this push</h2><pre>' + html.escape('\n'.join(vectors) or '(no reports at this push — bin/counter grow)') + '</pre></section>')
+              f'<section><h2>the treaty vectors at this push</h2><pre>' + html.escape('\n'.join(vectors) or '(no reports at this push — tools/counter grow)') + '</pre></section>')
 open('site/index.html', 'w').write(page('foam', index_body, NAV))
 for s in storeys + compiler:
     title = f'{s} — {tag.get(s, "")}, grown from germ/{s}.lean'
@@ -168,17 +168,17 @@ assays_body = ('<section><h1>the assays — every product, on the module it belo
 open('site/assays.html', 'w').write(page('the assays — foam', assays_body, NAV))
 # the readings: the book, the roots
 readings_body = ('<section><h1>the readings — gauges of the house, read by the kernel; readings, never meters</h1></section>'
-                 '<section><h2>the book (bin/counter book)</h2><pre>' + html.escape(os.environ.get('BOOK', '')) + '</pre></section>'
-                 '<section><h2>the roots by the shadow (bin/counter roots) — which statements are others\' with the binders filled; the sinks; the alike statements</h2><pre>' + html.escape(os.environ.get('ROOTS', '')) + '</pre></section>')
+                 '<section><h2>the book (tools/counter book)</h2><pre>' + html.escape(os.environ.get('BOOK', '')) + '</pre></section>'
+                 '<section><h2>the roots by the shadow (tools/counter roots) — which statements are others\' with the binders filled; the sinks; the alike statements</h2><pre>' + html.escape(os.environ.get('ROOTS', '')) + '</pre></section>')
 open('site/readings.html', 'w').write(page('the readings — foam', readings_body, NAV))
 open('site/book.html', 'w').write(open('site/readings.html').read())
 # the compiler's own: the germ, the pieces, its libs
 compiler_body = ('<section><h1>the compiler\'s own — what is kept by hand, the searches, and the germs that stand on the house as customers</h1><ul>'
-                 + '<li><a href="/germ.html">germ/Face.lean — the germ of the seeing, what the compiler cannot regrow</a></li><li><a href="/pieces.html">bin/Pieces.lean — the searches at the goal and the seat</a></li>'
+                 + '<li><a href="/germ.html">germ/Face.lean — the germ of the seeing, what the compiler cannot regrow</a></li><li><a href="/pieces.html">tools/Pieces.lean — the searches at the goal and the seat</a></li>'
                  + ''.join(f'<li><a href="/{l.lower()}.html">{l} — {tag.get(l, "")}</a></li>' for l in compiler) + '</ul></section>')
 open('site/compiler.html', 'w').write(page("the compiler — foam", compiler_body, NAV))
 open('site/germ.html', 'w').write(lean_page('germ/Face.lean', 'germ/Face.lean — what is kept by hand (the seeing)'))
-open('site/pieces.html', 'w').write(page('the pieces — foam', '<section><h1>the pieces — bin/Pieces.lean, the searches at the goal and the seat; the shapes themselves are derived from the bodies</h1><pre>' + html.escape(open('bin/Pieces.lean').read()) + '</pre></section>', NAV))
+open('site/pieces.html', 'w').write(page('the pieces — foam', '<section><h1>the pieces — tools/Pieces.lean, the searches at the goal and the seat; the shapes themselves are derived from the bodies</h1><pre>' + html.escape(open('tools/Pieces.lean').read()) + '</pre></section>', NAV))
 # the trunk, to run
 os.makedirs('site/trunk', exist_ok=True)
 for st in storeys:
@@ -199,4 +199,4 @@ open('site/CNAME', 'w').write(open('CNAME').read())
 open('site/.nojekyll', 'w').write('')
 print('site/: index ' + ' '.join(s.lower() for s in storeys + compiler) + ' trunk/ assays readings compiler germ pieces ' + ' '.join(f'assay-{a[0]}' for a in assays))
 EOF
-bin/game.sh   # the game, derived from assays/game.lean, at site/game/
+tools/game.sh   # the game, derived from assays/game.lean, at site/game/

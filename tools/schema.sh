@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# schema: the data-model shadow of a grown stream, read from the kernel (bin/readings.lean schema) —
+# schema: the data-model shadow of a grown stream, read from the kernel (tools/readings.lean schema) —
 # every structure a table, every enum a type, a list field a child table, every seat a view over
 # the columns its probes read, and every theorem that cites a seat the policy it licenses.
 # the minimum data model for the treaty to hold, never a second copy of it.
@@ -14,7 +14,7 @@ text = open(src).read()
 imports = re.findall(r'^import (\S+)', text, re.M)
 ns_m = re.search(r'^namespace ([\w.]+)', text, re.M)
 ns = ns_m.group(1) if ns_m else os.path.splitext(os.path.basename(src))[0]
-res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'schema', src, ns, ','.join(imports)], capture_output=True, text=True)
+res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'schema', src, ns, ','.join(imports)], capture_output=True, text=True)
 RESERVED = set("user table order group from select where to end check default primary references in is on all and or not as by into join case when then else null limit offset union values with using cast column constraint create do for grant having only some window distinct desc asc any array between except fetch foreign intersect lateral returning unique".split())
 def snake(n):
     s = re.sub(r'(?<!^)(?=[A-Z])', '_', n.rsplit('.', 1)[-1]).lower()
@@ -55,7 +55,7 @@ def coltype(t):
     m = re.match(r'List (.+)$', t)
     if m: return ('child', m.group(1).strip('()'))
     return 'text'
-out = [f'-- the data-model shadow of {src}, read from the kernel (bin/counter schema)',
+out = [f'-- the data-model shadow of {src}, read from the kernel (tools/counter schema)',
        f'-- every foreign key is a field; every policy is a theorem; nothing here that the treaty does not need', '']
 for name, ctors in types.items():
     out.append(f"CREATE TYPE {snake(name)} AS ENUM ({', '.join(repr(c) for c in ctors)});")

@@ -5,7 +5,7 @@ open Room Face
 -- conduct; `widen` to see the state one seat wider (it ends the box: you have left your seat);
 -- `alike a b` to say two boxes are one box at this seat; `target` to see what you are to provoke.
 -- the score is fuel: the cells you spent. every box is a machine of the house, run as itself.
--- run: lake env lean --run bin/play.lean   (or pipe lines in)
+-- run: lake env lean --run tools/play.lean   (or pipe lines in)
 
 def ticks (w : List Nat) : List Unit := w.map fun _ => ()
 

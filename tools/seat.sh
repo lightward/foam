@@ -3,7 +3,7 @@
 # house's form. every line is one declaration; a wall is a theorem with `sorry`, and the grow says
 # whether the underworld reaches it or holds it by name; a `then` is a #guard, and the assay does
 # not elaborate if it parts. statements are true for free until they conflict, and a conflict is
-# paid at the gate. bin/counter seat <file.feature> > assays/<name>.lean
+# paid at the gate. tools/counter seat <file.feature> > assays/<name>.lean
 #
 #   model Name                                     the namespace: Name.Treaty
 #   a Role is one of: couple, planner, vendor      an enum, with its code and beq

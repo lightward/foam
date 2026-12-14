@@ -45,10 +45,10 @@ for label, src in lean_srcs:
     imports = re.findall(r'^import (\S+)', src, re.M)
     nsm = re.search(r'^namespace (\S+)', src, re.M)
     ns = nsm.group(1) if nsm else os.path.splitext(os.path.basename(label))[0]
-    # citations from the elaborator (bin/judge.lean cites, scoped by the stream's own header:
+    # citations from the elaborator (tools/judge.lean cites, scoped by the stream's own header:
     # its namespace, its imports); the text stands as the fallback for a stream the judge can't seat
     local, above, how = set(), {}, 'read from the trail text'
-    res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/judge.lean', 'cites', label, ns, ','.join(imports)],
+    res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/judge.lean', 'cites', label, ns, ','.join(imports)],
                          capture_output=True, text=True)
     rows = [l for l in res.stdout.splitlines() if ' <- ' in l]
     if res.returncode == 0 and rows:
@@ -71,7 +71,7 @@ for label, src in lean_srcs:
             if any(other != name and re.search(r'\b' + re.escape(name) + r'\b', body) for other, body in bodies.items()):
                 local.add(name)
     # the citations by computation alone: an arrow whose two statements share no word of the house
-    rr = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'reasons', label, ns, ','.join(imports)], capture_output=True, text=True)
+    rr = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'reasons', label, ns, ','.join(imports)], capture_output=True, text=True)
     arrows = [l.split() for l in rr.stdout.splitlines() if len(l.split()) == 4]
     bare = [(a, d) for a, d, k, own in arrows if k == '0' and own != '0']
     # a #guard row is a citation too: an assay's carriers are exercised by its rows, and a carrier every
@@ -107,28 +107,28 @@ for label, ns, decls, receipts, local, _, how, n_arrows, bare, guarded in books:
             print(f"  {n} ← {' '.join(by)}")
     print()
 
-# the compiler's own frontier: every verb bin/counter dispatches, and what in the house runs it —
+# the compiler's own frontier: every verb tools/counter dispatches, and what in the house runs it —
 # CI (a gate), the page or a sibling script (a reading), the README or the walls (the entry);
 # a verb nothing runs is as visible as a theorem nothing cites
-src = open('bin/counter').read()
+src = open('tools/counter').read()
 disp = src[src.index('case "${1:-}" in'):src.index('\nesac')]
 verbs = [m.group(1) for m in re.finditer(r'^  ([a-z]+)\)', disp, re.M)]
 sites = [('ci', '.github/workflows/ci.yml'), ('pages', '.github/workflows/pages.yml'),
-         ('README', 'README.md'), ('CLAUDE.md', 'CLAUDE.md'), ('page', 'bin/page.sh'),
-         ('treaty', 'bin/treaty.sh'), ('schema', 'bin/schema.sh'), ('chart', 'bin/chart.sh'), ('book', 'bin/book.sh'),
-         ('counter', 'bin/counter')]
+         ('README', 'README.md'), ('CLAUDE.md', 'CLAUDE.md'), ('page', 'tools/page.sh'),
+         ('treaty', 'tools/treaty.sh'), ('schema', 'tools/schema.sh'), ('chart', 'tools/chart.sh'), ('book', 'tools/book.sh'),
+         ('counter', 'tools/counter')]
 texts = {}
 for label, path in sites:
     if not os.path.exists(path): continue
     body = open(path).read()
     # in a script, a comment, a usage line, or a message that names a verb is not a run of it
-    if path.startswith('bin/'):
+    if path.startswith('tools/'):
         body = '\n'.join(l for l in body.split('\n') if not re.match(r'\s*#', l) and not re.search(r'\b(echo|say|print)\b', l))
     texts[label] = body
-print(f"the verbs [bin/counter]: {len(verbs)} dispatched — what in the house runs each:")
+print(f"the verbs [tools/counter]: {len(verbs)} dispatched — what in the house runs each:")
 unrun = []
 for v in verbs:
-    by = [label for label, body in texts.items() if label != v and re.search(r'bin/counter ' + v + r'\b', body)]
+    by = [label for label, body in texts.items() if label != v and re.search(r'tools/counter ' + v + r'\b', body)]
     if by: print(f"  {v} ← {' '.join(by)}")
     else: unrun.append(v)
 print(f"the frontier of verbs — {len(unrun)} verbs nothing in the house runs but their own usage line:")

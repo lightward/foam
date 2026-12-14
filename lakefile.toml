@@ -19,7 +19,7 @@ srcDir = "grown"
 
 [[lean_lib]]
 name = "Pieces"
-srcDir = "bin"
+srcDir = "tools"
 
 [[lean_lib]]
 name = "Seek"

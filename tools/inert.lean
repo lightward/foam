@@ -1,7 +1,7 @@
 /-! inert: the capability graph a set of vectors describes, read for inertness.
 
 the vectors are a kernel's own answers, one JSON line a tape (everyoneishere's bin/capabilities writes the product's;
-`bin/counter inert --write-reactive` writes the reactive room's from assays/reactive.lean): the entries, the moves the
+`tools/counter inert --write-reactive` writes the reactive room's from assays/reactive.lean): the entries, the moves the
 kernel admitted from there, and the kernel's own readings — every end as it stands, the seats at rest, and both again
 after each admitted move. nothing here decides what rest is; a line's `rest` and `ends` are the kernel's word.
 
@@ -33,7 +33,7 @@ what is asked of the graph, each a reading of these lines and nothing more:
   the page's line    (a contrast, never a witness) a home says "at rest" only when nothing reaches for the seat
                      untaken either; that line is stirred by another's move by design, and the count says how often
 
-it is not a module: `bin/inert.sh` writes an assay's own text above this body, opens its namespace where `ASSAY` stands
+it is not a module: `tools/inert.sh` writes an assay's own text above this body, opens its namespace where `ASSAY` stands
 below, and runs the two as one file, so the readings compared are the assay's by construction. it is a reading: what
 it says holds of these lines, as of this run, and of nothing else -/
 

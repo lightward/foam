@@ -2,7 +2,7 @@
 # draw: a grown assay as the grid its makers would draw on a whiteboard — seats down the side,
 # probes across the top, a mark where a seat hears a probe, the walls beside each seat as the
 # theorems that cite it, and the doors (the clerks) with the theorems that describe them. read
-# from the kernel (bin/readings.lean schema), never from memory; markdown, so it pastes anywhere.
+# from the kernel (tools/readings.lean schema), never from memory; markdown, so it pastes anywhere.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -14,7 +14,7 @@ text = open(src).read()
 imports = re.findall(r'^import (\S+)', text, re.M)
 ns_m = re.search(r'^namespace ([\w.]+)', text, re.M)
 ns = ns_m.group(1) if ns_m else os.path.splitext(os.path.basename(src))[0]
-res = subprocess.run(['lake', 'env', 'lean', '--run', 'bin/readings.lean', 'schema', src, ns, ','.join(imports)], capture_output=True, text=True)
+res = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/readings.lean', 'schema', src, ns, ','.join(imports)], capture_output=True, text=True)
 short = lambda n: n.split('.')[-1]
 types, seats, readers, faces, cites, rules, clerks = {}, {}, {}, {}, {}, [], []
 for l in res.stdout.splitlines():

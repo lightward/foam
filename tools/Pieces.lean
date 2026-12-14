@@ -3,7 +3,7 @@ open Lean Elab Command
 
 /-! the act of the compiler: the searches. a piece is a proof shape with the citations put back as
 searches — and since 2026-09-05 the pieces are DERIVED from the bodies in scope (the grown modules
-a germ stands on and the germ's own hand bodies, rendered by `bin/judge.lean templates`), so this
+a germ stands on and the germ's own hand bodies, rendered by `tools/judge.lean templates`), so this
 file keeps no list of shapes. what it keeps is what a shape cannot say: the search at the goal
 (`piece_seek`, `piece_rw_seek`, `piece_chain_seek`, `piece_mem_seek`), the fan as a seek over its own
 alternatives (`piece_first`), and `#seat`, which elaborates a candidate and reports the body with

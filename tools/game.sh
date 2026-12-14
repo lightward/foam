@@ -12,7 +12,7 @@ import html, json, os, re, sys
 
 ASSAY = os.environ.get('GAME_ASSAY', 'assays/game.lean')
 src = open(ASSAY).read()
-def red(msg): print(f'bin/game.sh: {ASSAY} ' + msg, file=sys.stderr); sys.exit(1)
+def red(msg): print(f'tools/game.sh: {ASSAY} ' + msg, file=sys.stderr); sys.exit(1)
 
 # the probes: every Nat def with a literal body, in def order; the structure's fields give the order of a world's readings
 fields = re.findall(r'^\s+(\w+) : Nat\s*$', re.search(r'structure World where\n((?:\s+\w+ : Nat\n)+)', src).group(1) if re.search(r'structure World where', src) else '', re.M)
@@ -61,13 +61,13 @@ for n, x, s, y, t, k0, bound in crossings:
 
 missing = [k for k, v in [('probes', probes), ('fields', fields), ('seats', seats), ('worlds', worlds), ('levels', levels), ('mirrors', mirrors)] if not v]
 if missing:
-    print('bin/game.sh: assays/game.lean parsed empty for ' + ', '.join(missing), file=sys.stderr); sys.exit(1)
+    print('tools/game.sh: assays/game.lean parsed empty for ' + ', '.join(missing), file=sys.stderr); sys.exit(1)
 pnum = dict(probes)
 for n, ps in seats:
     bad = [p for p in ps if p not in pnum]
-    if bad: print(f'bin/game.sh: seat {n} names a probe the assay does not define: {bad}', file=sys.stderr); sys.exit(1)
+    if bad: print(f'tools/game.sh: seat {n} names a probe the assay does not define: {bad}', file=sys.stderr); sys.exit(1)
 for n, x, s, y, t in levels:
-    if x not in worlds or y not in worlds: print(f'bin/game.sh: level {n} cites a world the assay does not define', file=sys.stderr); sys.exit(1)
+    if x not in worlds or y not in worlds: print(f'tools/game.sh: level {n} cites a world the assay does not define', file=sys.stderr); sys.exit(1)
 
 # the plays: each level in def order, at each seat the assay reads its two worlds through (firstGap x y seat), in def order;
 # a level the assay reads at no seat is played at the first seat that hears every probe
@@ -85,7 +85,7 @@ data = {'fields': fields, 'probes': [{'name': n, 'number': v} for n, v in probes
         'worlds': worlds, 'levels': [{'name': n, 'doors': [[x, s], [y, t]]} for n, x, s, y, t in levels],
         'mirrors': [{'name': n, 'face': w, 'met': h} for n, h, w in mirrors], 'tick': tickRule, 'plays': plays, 'lesson': lesson}
 
-# the page: the same frame as every other page (bin/page.sh's), the nav derived the same way
+# the page: the same frame as every other page (tools/page.sh's), the nav derived the same way
 libs = [l for l in re.findall(r'^name = "(\w+)"', open('lakefile.toml').read(), re.M) if os.path.exists(f'germ/{l}.lean')]
 def imports_of(l):
     p = f'grown/{l}.lean' if os.path.exists(f'grown/{l}.lean') else f'germ/{l}.lean'
