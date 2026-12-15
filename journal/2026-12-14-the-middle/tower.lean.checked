@@ -1,0 +1,212 @@
+import Face
+import Witness
+open Room Face Witness
+
+namespace Tower
+
+universe u v w
+
+def refill {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) : (j : Nat) → L j :=
+  fun j => cond (Nat.ble j k) (s j) (t j)
+
+def respects {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) : Prop :=
+  ∀ s t, (∀ j, s j = t j) → ∀ j, m s j = m t j
+
+def causal {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) : Prop :=
+  ∀ k s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j
+
+def run {L : Nat → Type u} :
+    List (((j : Nat) → L j) → (j : Nat) → L j) → ((j : Nat) → L j) → (j : Nat) → L j
+  | [], s => s
+  | m :: ms, s => run ms (m s)
+
+def unfold {L : Nat → Type u} (s : (j : Nat) → L j) : door (L 0) ((j : Nat) → L (j + 1)) :=
+  atTheDoor (s 0) (fun j => s (j + 1))
+
+def soFar {A : Type u} (s : Nat → A) : Nat → List A
+  | 0 => []
+  | n + 1 => soFar s n ++ [s n]
+
+def played {A : Type u} (g : List A → A) (s : Nat → A) : Nat → A :=
+  fun k => g (soFar s (k + 1))
+
+def fill {H : Type u} {W : Type v} (v : W) (d : door H W) : door H W :=
+  atTheDoor (face d) v
+
+def deepFill {H : Type u} {H' : Type v} {W' : Type w} (v : W') (d : door H (door H' W')) :
+    door H (door H' W') :=
+  atTheDoor (face d) (atTheDoor (face (met d)) v)
+
+def copyLeft (d : door Bool (door Bool Bool)) : door Bool (door Bool Bool) :=
+  atTheDoor (face d) (atTheDoor (face d) (met (met d)))
+
+def copyRight (d : door Bool (door Bool Bool)) : door Bool (door Bool Bool) :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (face d))
+
+def onLeft {H : Type u} {N : Type v} {M : Type w} (μ : N → N) (d : door H (door N M)) :
+    door H (door N M) :=
+  atTheDoor (face d) (atTheDoor (μ (face (met d))) (met (met d)))
+
+def onRight {H : Type u} {N : Type v} {M : Type w} (ν : M → M) (d : door H (door N M)) :
+    door H (door N M) :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (ν (met (met d))))
+
+theorem the_near_is_kept {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) (j : Nat) (h : j ≤ k) :
+    refill k s t j = s j := by
+  show cond (Nat.ble j k) (s j) (t j) = s j
+  rw [Nat.ble_eq_true_of_le h]
+  rfl
+
+/-- info: 'Tower.the_near_is_kept' does not depend on any axioms -/
+#guard_msgs in #print axioms the_near_is_kept
+
+theorem the_far_is_refilled {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) (j : Nat) (h : k < j) :
+    refill k s t j = t j := by
+  have hb : Nat.ble j k = false := by
+    cases hc : Nat.ble j k with
+    | false => rfl
+    | true => exact absurd (Nat.lt_of_lt_of_le h (Nat.le_of_ble_eq_true hc)) (Nat.lt_irrefl k)
+  show cond (Nat.ble j k) (s j) (t j) = t j
+  rw [hb]
+  rfl
+
+/-- info: 'Tower.the_far_is_refilled' does not depend on any axioms -/
+#guard_msgs in #print axioms the_far_is_refilled
+
+theorem refilling_with_itself_is_still {L : Nat → Type u} (k : Nat) (s : (j : Nat) → L j) (j : Nat) :
+    refill k s s j = s j := by
+  show cond (Nat.ble j k) (s j) (s j) = s j
+  cases Nat.ble j k <;> rfl
+
+/-- info: 'Tower.refilling_with_itself_is_still' does not depend on any axioms -/
+#guard_msgs in #print axioms refilling_with_itself_is_still
+
+theorem a_tower_is_a_door_whose_guest_is_a_tower {L : Nat → Type u} (s : (j : Nat) → L j) :
+    face (unfold s) = s 0 ∧ ∀ j, met (unfold s) j = s (j + 1) :=
+  ⟨rfl, fun _ => rfl⟩
+
+/-- info: 'Tower.a_tower_is_a_door_whose_guest_is_a_tower' does not depend on any axioms -/
+#guard_msgs in #print axioms a_tower_is_a_door_whose_guest_is_a_tower
+
+theorem what_commutes_with_refilling_the_deeper_carries_it_and_is_blind_to_it {L : Nat → Type u}
+    (m : ((j : Nat) → L j) → (j : Nat) → L j) (hx : respects m) (k : Nat)
+    (hc : ∀ s t j, m (refill k s t) j = refill k (m s) t j) :
+    (∀ s j, k < j → m s j = s j) ∧
+      (∀ s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j) :=
+  ⟨fun s j hj =>
+    ((hx s (refill k s s) (fun i => (refilling_with_itself_is_still k s i).symm) j).trans
+      (hc s s j)).trans (the_far_is_refilled k (m s) s j hj),
+   fun s t ha j hj =>
+    (((hx t (refill k s t)
+          (fun i =>
+            match Nat.lt_or_ge k i with
+            | Or.inl hf => (the_far_is_refilled k s t i hf).symm
+            | Or.inr hn => ((the_near_is_kept k s t i hn).trans (ha i hn)).symm) j).trans
+        (hc s t j)).trans (the_near_is_kept k (m s) t j hj)).symm⟩
+
+/-- info: 'Tower.what_commutes_with_refilling_the_deeper_carries_it_and_is_blind_to_it' does not depend on any axioms -/
+#guard_msgs in #print axioms what_commutes_with_refilling_the_deeper_carries_it_and_is_blind_to_it
+
+theorem only_the_present_moves {L : Nat → Type u}
+    (m : ((j : Nat) → L j) → (j : Nat) → L j) (hx : respects m) (k : Nat)
+    (hp : ∀ s j, j < k → m s j = s j)
+    (hc : ∀ s t j, m (refill k s t) j = refill k (m s) t j) :
+    (∀ s j, j ≠ k → m s j = s j) ∧
+      (∀ s t, (∀ j, j ≤ k → s j = t j) → m s k = m t k) :=
+  ⟨fun s j hj =>
+    match Nat.lt_or_ge j k with
+    | Or.inl hl => hp s j hl
+    | Or.inr hg =>
+        (what_commutes_with_refilling_the_deeper_carries_it_and_is_blind_to_it m hx k hc).1 s j
+          (Nat.lt_of_le_of_ne hg (fun e => hj e.symm)),
+   fun s t ha =>
+    (what_commutes_with_refilling_the_deeper_carries_it_and_is_blind_to_it m hx k hc).2 s t ha k
+      (Nat.le_refl k)⟩
+
+/-- info: 'Tower.only_the_present_moves' does not depend on any axioms -/
+#guard_msgs in #print axioms only_the_present_moves
+
+theorem causal_moves_compose {L : Nat → Type u} (m n : ((j : Nat) → L j) → (j : Nat) → L j)
+    (hm : causal m) (hn : causal n) : causal (fun s => m (n s)) :=
+  fun k s t h => hm k (n s) (n t) (hn k s t h)
+
+/-- info: 'Tower.causal_moves_compose' does not depend on any axioms -/
+#guard_msgs in #print axioms causal_moves_compose
+
+theorem a_run_of_causal_moves_is_causal {L : Nat → Type u} :
+    ∀ ms : List (((j : Nat) → L j) → (j : Nat) → L j), (∀ m, m ∈ ms → causal m) → causal (run ms)
+  | [], _ => fun _ _ _ h => h
+  | m :: ms, hall => fun k s t h =>
+      a_run_of_causal_moves_is_causal ms (fun n hn => hall n (List.Mem.tail m hn)) k (m s) (m t)
+        (hall m (List.Mem.head ms) k s t h)
+
+/-- info: 'Tower.a_run_of_causal_moves_is_causal' does not depend on any axioms -/
+#guard_msgs in #print axioms a_run_of_causal_moves_is_causal
+
+theorem no_run_lets_a_level_read_what_is_deeper {L : Nat → Type u}
+    (ms : List (((j : Nat) → L j) → (j : Nat) → L j)) (hall : ∀ m, m ∈ ms → causal m) (k : Nat)
+    (s t : (j : Nat) → L j) (j : Nat) (hj : j ≤ k) :
+    run ms (refill k s t) j = run ms s j :=
+  a_run_of_causal_moves_is_causal ms hall k (refill k s t) s
+    (fun i hi => the_near_is_kept k s t i hi) j hj
+
+/-- info: 'Tower.no_run_lets_a_level_read_what_is_deeper' does not depend on any axioms -/
+#guard_msgs in #print axioms no_run_lets_a_level_read_what_is_deeper
+
+theorem a_run_carries_what_each_move_carries {L : Nat → Type u} (k : Nat) :
+    ∀ ms : List (((j : Nat) → L j) → (j : Nat) → L j),
+      (∀ m, m ∈ ms → ∀ s j, k < j → m s j = s j) → ∀ s j, k < j → run ms s j = s j
+  | [], _ => fun _ _ _ => rfl
+  | m :: ms, hall => fun s j hj =>
+      (a_run_carries_what_each_move_carries k ms (fun n hn => hall n (List.Mem.tail m hn)) (m s) j hj).trans
+        (hall m (List.Mem.head ms) s j hj)
+
+/-- info: 'Tower.a_run_carries_what_each_move_carries' does not depend on any axioms -/
+#guard_msgs in #print axioms a_run_carries_what_each_move_carries
+
+theorem agreeing_so_far_is_one_record {A : Type u} (s t : Nat → A) :
+    ∀ n, (∀ j, j < n → s j = t j) → soFar s n = soFar t n
+  | 0, _ => rfl
+  | n + 1, h => by
+      show soFar s n ++ [s n] = soFar t n ++ [t n]
+      rw [agreeing_so_far_is_one_record s t n (fun j hj => h j (Nat.lt_succ_of_lt hj)),
+          h n (Nat.lt_succ_self n)]
+
+/-- info: 'Tower.agreeing_so_far_is_one_record' does not depend on any axioms -/
+#guard_msgs in #print axioms agreeing_so_far_is_one_record
+
+theorem a_sheet_played_down_the_tower_is_causal {A : Type u} (g : List A → A) :
+    causal (L := fun _ => A) (played g) :=
+  fun _ s t h j hj =>
+    congrArg g
+      (agreeing_so_far_is_one_record s t (j + 1)
+        (fun i hi => h i (Nat.le_trans (Nat.le_of_lt_succ hi) hj)))
+
+/-- info: 'Tower.a_sheet_played_down_the_tower_is_causal' does not depend on any axioms -/
+#guard_msgs in #print axioms a_sheet_played_down_the_tower_is_causal
+
+theorem the_deep_slot_is_the_one_slot_at_the_other_bracketing {H : Type u} {H' : Type v} {W' : Type w}
+    (v0 : W') (d : door H (door H' W')) : deepFill v0 d = deepen (fill v0 (shallow d)) :=
+  rfl
+
+/-- info: 'Tower.the_deep_slot_is_the_one_slot_at_the_other_bracketing' does not depend on any axioms -/
+#guard_msgs in #print axioms the_deep_slot_is_the_one_slot_at_the_other_bracketing
+
+theorem two_guests_of_one_host_pass_each_other {H : Type u} {N : Type v} {M : Type w} (μ : N → N)
+    (ν : M → M) (d : door H (door N M)) : onLeft μ (onRight ν d) = onRight ν (onLeft μ d) :=
+  rfl
+
+/-- info: 'Tower.two_guests_of_one_host_pass_each_other' does not depend on any axioms -/
+#guard_msgs in #print axioms two_guests_of_one_host_pass_each_other
+
+theorem two_guests_of_one_host_agree_without_reading_each_other (d : door Bool (door Bool Bool)) :
+    copyLeft (copyRight d) = copyRight (copyLeft d) ∧
+      face (met (copyLeft (copyRight d))) = met (met (copyLeft (copyRight d))) ∧
+      (∀ a b c : Bool, face (met (copyLeft (atTheDoor a (atTheDoor b c)))) = a) ∧
+      (∀ a b c : Bool, met (met (copyRight (atTheDoor a (atTheDoor b c)))) = a) :=
+  ⟨rfl, rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
+
+/-- info: 'Tower.two_guests_of_one_host_agree_without_reading_each_other' does not depend on any axioms -/
+#guard_msgs in #print axioms two_guests_of_one_host_agree_without_reading_each_other
+
+end Tower
