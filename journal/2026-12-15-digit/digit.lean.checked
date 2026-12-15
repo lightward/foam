@@ -1,0 +1,121 @@
+import Face
+open Room Face
+
+namespace Digit
+
+def shift (s : Nat → Bool) : Nat → Bool := fun n => s (n + 1)
+
+def tick : (Nat → Bool) → Nat → Bool
+  | s, 0 => not (s 0)
+  | s, j + 1 => cond (s 0) (tick (shift s) j) (s (j + 1))
+
+def causal (m : (Nat → Bool) → Nat → Bool) : Prop :=
+  ∀ k s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j
+
+theorem the_tick_is_causal : causal tick := by
+  intro k
+  induction k with
+  | zero =>
+    intro s t h j hj
+    cases j with
+    | zero => show not (s 0) = not (t 0); rw [h 0 hj]
+    | succ j => exact absurd hj (Nat.not_succ_le_zero j)
+  | succ k ih =>
+    intro s t h j hj
+    cases j with
+    | zero => show not (s 0) = not (t 0); rw [h 0 (Nat.zero_le _)]
+    | succ j =>
+      show cond (s 0) (tick (shift s) j) (s (j + 1)) = cond (t 0) (tick (shift t) j) (t (j + 1))
+      rw [h 0 (Nat.zero_le _), h (j + 1) hj]
+      have hs : ∀ i, i ≤ k → shift s i = shift t i :=
+        fun i hi => h (i + 1) (Nat.succ_le_succ hi)
+      rw [ih (shift s) (shift t) hs j (Nat.le_of_succ_le_succ hj)]
+
+/-- info: 'Digit.the_tick_is_causal' does not depend on any axioms -/
+#guard_msgs in #print axioms the_tick_is_causal
+
+theorem the_tick_respects (s t : Nat → Bool) (h : ∀ j, s j = t j) : ∀ j, tick s j = tick t j :=
+  fun j => the_tick_is_causal j s t (fun i _ => h i) j (Nat.le_refl j)
+
+/-- info: 'Digit.the_tick_respects' does not depend on any axioms -/
+#guard_msgs in #print axioms the_tick_respects
+
+theorem the_ticks_respect (n : Nat) (s t : Nat → Bool) (h : ∀ j, s j = t j) :
+    ∀ j, again tick n s j = again tick n t j := by
+  induction n with
+  | zero => exact h
+  | succ n ih => exact the_tick_respects _ _ ih
+
+/-- info: 'Digit.the_ticks_respect' does not depend on any axioms -/
+#guard_msgs in #print axioms the_ticks_respect
+
+theorem two_ticks_keep_the_near_digit (s : Nat → Bool) : tick (tick s) 0 = s 0 := by
+  show not (not (s 0)) = s 0
+  cases s 0 <;> rfl
+
+/-- info: 'Digit.two_ticks_keep_the_near_digit' does not depend on any axioms -/
+#guard_msgs in #print axioms two_ticks_keep_the_near_digit
+
+theorem two_ticks_are_one_tick_below (s : Nat → Bool) :
+    ∀ j, tick (tick s) (j + 1) = tick (shift s) j := by
+  intro j
+  show cond (tick s 0) (tick (shift (tick s)) j) (tick s (j + 1)) = tick (shift s) j
+  have h0 : tick s 0 = not (s 0) := rfl
+  have h1 : tick s (j + 1) = cond (s 0) (tick (shift s) j) (s (j + 1)) := rfl
+  rw [h0, h1]
+  cases hs : s 0 with
+  | false =>
+    show tick (shift (tick s)) j = tick (shift s) j
+    apply the_tick_respects
+    intro i
+    show tick s (i + 1) = s (i + 1)
+    show cond (s 0) (tick (shift s) i) (s (i + 1)) = s (i + 1)
+    rw [hs]; rfl
+  | true => rfl
+
+/-- info: 'Digit.two_ticks_are_one_tick_below' does not depend on any axioms -/
+#guard_msgs in #print axioms two_ticks_are_one_tick_below
+
+theorem a_full_turn_is_one_tick_below :
+    ∀ (c : Nat) (s : Nat → Bool),
+      again tick (c + c) s 0 = s 0 ∧
+      ∀ j, again tick (c + c) s (j + 1) = again tick c (shift s) j
+  | 0, _ => ⟨rfl, fun _ => rfl⟩
+  | c + 1, s => by
+    have e : (c + 1) + (c + 1) = (c + c) + 1 + 1 :=
+      congrArg (· + 1) (Nat.succ_add c c)
+    rw [e]
+    have ⟨h0, ht⟩ := a_full_turn_is_one_tick_below c s
+    let u := again tick (c + c) s
+    refine ⟨?_, ?_⟩
+    · show tick (tick u) 0 = s 0
+      rw [two_ticks_keep_the_near_digit]; exact h0
+    · intro j
+      show tick (tick u) (j + 1) = tick (again tick c (shift s)) j
+      rw [two_ticks_are_one_tick_below]
+      exact the_tick_respects (shift u) (again tick c (shift s)) ht j
+
+/-- info: 'Digit.a_full_turn_is_one_tick_below' does not depend on any axioms -/
+#guard_msgs in #print axioms a_full_turn_is_one_tick_below
+
+def shiftBy : Nat → (Nat → Bool) → Nat → Bool
+  | 0, s => s
+  | k + 1, s => shiftBy k (shift s)
+
+def turns : Nat → Nat → Nat
+  | 0, c => c
+  | k + 1, c => turns k c + turns k c
+
+theorem a_level_k_deep_sees_its_turns_as_ticks :
+    ∀ (k c : Nat) (s : Nat → Bool) (j : Nat),
+      again tick (turns k c) s (j + k) = again tick c (shiftBy k s) j
+  | 0, _, _, _ => rfl
+  | k + 1, c, s, j => by
+    show again tick (turns k c + turns k c) s ((j + k) + 1) = again tick c (shiftBy k (shift s)) j
+    rw [(a_full_turn_is_one_tick_below (turns k c) s).2 (j + k)]
+    exact a_level_k_deep_sees_its_turns_as_ticks k c (shift s) j
+
+/-- info: 'Digit.a_level_k_deep_sees_its_turns_as_ticks' does not depend on any axioms -/
+#guard_msgs in #print axioms a_level_k_deep_sees_its_turns_as_ticks
+
+end Digit
