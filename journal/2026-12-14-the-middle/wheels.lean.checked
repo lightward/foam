@@ -1,0 +1,143 @@
+import Face
+open Room Face
+
+namespace Wheels
+
+universe u v
+
+inductive Three where
+  | a
+  | b
+  | c
+
+def next : Three → Three
+  | .a => .b
+  | .b => .c
+  | .c => .a
+
+def steps {S : Type u} : Nat → (S → S) → S → S
+  | 0, _, s => s
+  | n + 1, f, s => steps n f (f s)
+
+def beside {H : Type u} {W : Type v} (f : H → H) (g : W → W) (d : door H W) : door H W :=
+  atTheDoor (f (face d)) (g (met d))
+
+def either {P : Type u} {Q : Type v} (f : P → P) (g : Q → Q) : fork P Q → fork P Q :=
+  greet (fun p => .viaLeft (f p)) (fun q => .viaRight (g q))
+
+def inStep : Bool → Bool → Bool
+  | true, true => true
+  | false, false => true
+  | true, false => false
+  | false, true => false
+
+def phase (d : door Bool Bool) : Bool := inStep (face d) (met d)
+
+theorem a_three_wheel_carries_no_flip (r : Three → Bool) (h : ∀ x, r (next x) = not (r x)) : False := by
+  have h1 : r .b = not (r .a) := h .a
+  have h2 : r .c = not (r .b) := h .b
+  have h3 : r .a = not (r .c) := h .c
+  revert h1 h2 h3
+  generalize r Three.a = x
+  generalize r Three.b = y
+  generalize r Three.c = z
+  intro h1 h2 h3
+  cases x <;> cases y <;> cases z <;>
+    first
+    | exact Bool.noConfusion h1
+    | exact Bool.noConfusion h2
+    | exact Bool.noConfusion h3
+
+/-- info: 'Wheels.a_three_wheel_carries_no_flip' does not depend on any axioms -/
+#guard_msgs in #print axioms a_three_wheel_carries_no_flip
+
+theorem a_flip_carries_no_three_wheel (r : Bool → Three) (h : ∀ x, r (not x) = next (r x)) : False := by
+  have h1 : r true = next (r false) := h false
+  have h2 : r false = next (r true) := h true
+  revert h1 h2
+  generalize r false = x
+  generalize r true = y
+  intro h1 h2
+  cases x <;> cases y <;>
+    first
+    | exact Three.noConfusion h1
+    | exact Three.noConfusion h2
+
+/-- info: 'Wheels.a_flip_carries_no_three_wheel' does not depend on any axioms -/
+#guard_msgs in #print axioms a_flip_carries_no_three_wheel
+
+theorem wheels_side_by_side_run_side_by_side {H : Type u} {W : Type v} (f : H → H) (g : W → W) :
+    ∀ (n : Nat) (d : door H W),
+      steps n (beside f g) d = atTheDoor (steps n f (face d)) (steps n g (met d))
+  | 0, _ => rfl
+  | n + 1, d => wheels_side_by_side_run_side_by_side f g n (beside f g d)
+
+/-- info: 'Wheels.wheels_side_by_side_run_side_by_side' does not depend on any axioms -/
+#guard_msgs in #print axioms wheels_side_by_side_run_side_by_side
+
+theorem neither_wheel_reads_the_one_beside_it {H : Type u} {W : Type v} (f : H → H) (g : W → W)
+    (n : Nat) (h : H) (w w' : W) :
+    face (steps n (beside f g) (atTheDoor h w)) = face (steps n (beside f g) (atTheDoor h w')) :=
+  (congrArg face (wheels_side_by_side_run_side_by_side f g n (atTheDoor h w))).trans
+    (congrArg face (wheels_side_by_side_run_side_by_side f g n (atTheDoor h w'))).symm
+
+/-- info: 'Wheels.neither_wheel_reads_the_one_beside_it' does not depend on any axioms -/
+#guard_msgs in #print axioms neither_wheel_reads_the_one_beside_it
+
+theorem two_flips_keep_their_phase (d : door Bool Bool) : phase (beside not not d) = phase d :=
+  match d with
+  | (x, y) => by cases x <;> cases y <;> rfl
+
+/-- info: 'Wheels.two_flips_keep_their_phase' does not depend on any axioms -/
+#guard_msgs in #print axioms two_flips_keep_their_phase
+
+theorem two_flips_keep_their_phase_along_every_run :
+    ∀ (n : Nat) (d : door Bool Bool), phase (steps n (beside not not) d) = phase d
+  | 0, _ => rfl
+  | n + 1, d =>
+      (two_flips_keep_their_phase_along_every_run n (beside not not d)).trans
+        (two_flips_keep_their_phase d)
+
+/-- info: 'Wheels.two_flips_keep_their_phase_along_every_run' does not depend on any axioms -/
+#guard_msgs in #print axioms two_flips_keep_their_phase_along_every_run
+
+theorem two_flips_are_two_pairs_that_never_meet (n : Nat) :
+    steps n (beside not not) (atTheDoor false false) ≠ atTheDoor false true :=
+  fun e =>
+    Bool.noConfusion
+      (show true = false from
+        (two_flips_keep_their_phase_along_every_run n (atTheDoor false false)).symm.trans
+          (congrArg phase e))
+
+/-- info: 'Wheels.two_flips_are_two_pairs_that_never_meet' does not depend on any axioms -/
+#guard_msgs in #print axioms two_flips_are_two_pairs_that_never_meet
+
+theorem a_flip_beside_a_three_wheel_meets_in_every_way :
+    ∀ (x : Bool) (y : Three), ∃ n, steps n (beside not next) (atTheDoor false Three.a) = atTheDoor x y
+  | false, .a => ⟨0, rfl⟩
+  | true, .b => ⟨1, rfl⟩
+  | false, .c => ⟨2, rfl⟩
+  | true, .a => ⟨3, rfl⟩
+  | false, .b => ⟨4, rfl⟩
+  | true, .c => ⟨5, rfl⟩
+
+/-- info: 'Wheels.a_flip_beside_a_three_wheel_meets_in_every_way' does not depend on any axioms -/
+#guard_msgs in #print axioms a_flip_beside_a_three_wheel_meets_in_every_way
+
+theorem a_flip_beside_a_three_wheel_comes_home_at_six (d : door Bool Three) :
+    steps 6 (beside not next) d = d :=
+  match d with
+  | (x, y) => by cases x <;> cases y <;> rfl
+
+/-- info: 'Wheels.a_flip_beside_a_three_wheel_comes_home_at_six' does not depend on any axioms -/
+#guard_msgs in #print axioms a_flip_beside_a_three_wheel_comes_home_at_six
+
+theorem a_flip_or_a_three_wheel_never_crosses :
+    ∀ (n : Nat) (x : Bool), ∃ y : Bool, steps n (either not next) (fork.viaLeft x) = fork.viaLeft y
+  | 0, x => ⟨x, rfl⟩
+  | n + 1, x => a_flip_or_a_three_wheel_never_crosses n (not x)
+
+/-- info: 'Wheels.a_flip_or_a_three_wheel_never_crosses' does not depend on any axioms -/
+#guard_msgs in #print axioms a_flip_or_a_three_wheel_never_crosses
+
+end Wheels

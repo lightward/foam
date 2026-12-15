@@ -1,0 +1,184 @@
+import Face
+import Witness
+open Room Face Witness
+
+namespace Nest
+
+universe u v w x y z
+
+def fill {H : Type u} {W : Type v} (v : W) (d : door H W) : door H W :=
+  atTheDoor (face d) v
+
+def lift {H : Type u} {W : Type v} (μ : W → W) (d : door H W) : door H W :=
+  atTheDoor (face d) (μ (met d))
+
+def onFace {H : Type u} {W : Type v} (f : H → H) (d : door H W) : door H W :=
+  atTheDoor (f (face d)) (met d)
+
+def deepFill {H : Type u} {H' : Type v} {W' : Type w} (v : W') (d : door H (door H' W')) :
+    door H (door H' W') :=
+  atTheDoor (face d) (atTheDoor (face (met d)) v)
+
+def deepMove {H : Type u} {H' : Type v} {W' : Type w} (σ : door H (door H' W') → W')
+    (d : door H (door H' W')) : door H (door H' W') :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (σ d))
+
+def pairSeat (H : Type x) (G : Face.{u, v, w}) (W' : Type y) : Face :=
+  reseat G (fun d : door H (door G.State W') => face (met d))
+
+def plainBool : Face.{0, 0, 0} := ⟨Bool, Unit, Bool, fun b _ => b⟩
+
+def copyTheHost(d : door Bool Bool) : door Bool Bool := vertical face d
+
+def reframe {H : Type u} {W' : Type w} (d : door H (door Bool W')) : door H (door Bool W') :=
+  atTheDoor (face d) (atTheDoor true (met (met d)))
+
+def flipFrame {H : Type u} {W' : Type w} (d : door H (door Bool W')) : door H (door Bool W') :=
+  atTheDoor (face d) (atTheDoor (not (face (met d))) (met (met d)))
+
+theorem the_pairs_moves_are_the_hosts_symmetries (F : Face.{u, v, w}) {W : Type x} (μ : W → W) :
+    unheard (host F W) (lift μ) :=
+  fun _ _ => rfl
+
+/-- info: 'Nest.the_pairs_moves_are_the_hosts_symmetries' does not depend on any axioms -/
+#guard_msgs in #print axioms the_pairs_moves_are_the_hosts_symmetries
+
+theorem the_lift_composes {H : Type u} {W : Type v} (μ ν : W → W) (d : door H W) :
+    lift μ (lift ν d) = lift (fun n => μ (ν n)) d :=
+  rfl
+
+/-- info: 'Nest.the_lift_composes' does not depend on any axioms -/
+#guard_msgs in #print axioms the_lift_composes
+
+theorem the_lift_keeps_stillness {H : Type u} {W : Type v} (d : door H W) :
+    lift (fun n => n) d = d :=
+  rfl
+
+/-- info: 'Nest.the_lift_keeps_stillness' does not depend on any axioms -/
+#guard_msgs in #print axioms the_lift_keeps_stillness
+
+theorem the_lift_is_faithful_where_a_host_stands {H : Type u} {W : Type v} (h : H) (μ ν : W → W)
+    (e : ∀ d : door H W, lift μ d = lift ν d) (n : W) : μ n = ν n :=
+  show met (lift μ (atTheDoor h n)) = met (lift ν (atTheDoor h n)) from congrArg met (e (atTheDoor h n))
+
+/-- info: 'Nest.the_lift_is_faithful_where_a_host_stands' does not depend on any axioms -/
+#guard_msgs in #print axioms the_lift_is_faithful_where_a_host_stands
+
+theorem an_inner_refilling_is_an_outer_refilling {H : Type u} {H' : Type v} {W' : Type w}
+    (σ : door H' W' → W') (d : door H (door H' W')) :
+    lift (vertical σ) d = vertical (fun e => vertical σ (met e)) d :=
+  rfl
+
+/-- info: 'Nest.an_inner_refilling_is_an_outer_refilling' does not depend on any axioms -/
+#guard_msgs in #print axioms an_inner_refilling_is_an_outer_refilling
+
+theorem an_inner_refilling_refills_the_regrouped_door {H : Type u} {H' : Type v} {W' : Type w}
+    (σ : door H' W' → W') (d : door H (door H' W')) :
+    shallow (lift (vertical σ) d) = vertical (fun e => σ (met (deepen e))) (shallow d) :=
+  rfl
+
+/-- info: 'Nest.an_inner_refilling_refills_the_regrouped_door' does not depend on any axioms -/
+#guard_msgs in #print axioms an_inner_refilling_refills_the_regrouped_door
+
+theorem a_host_symmetry_may_break_the_pairs_frame (F : Face.{u, v, w}) {W' : Type x} (s : F.State)
+    (w0 : W') :
+    unheard (host F (door Bool W')) reframe ∧
+      face (met (reframe (atTheDoor s (atTheDoor false w0)))) ≠ false :=
+  ⟨fun _ _ => rfl, fun e => Bool.noConfusion e⟩
+
+/-- info: 'Nest.a_host_symmetry_may_break_the_pairs_frame' does not depend on any axioms -/
+#guard_msgs in #print axioms a_host_symmetry_may_break_the_pairs_frame
+
+theorem the_hosts_care_carries_the_whole_inner_door {H : Type u} {H' : Type v} {W' : Type w}
+    (m : door H (door H' W') → door H (door H' W'))
+    (hc : ∀ n d, m (fill n d) = fill n (m d)) (h : H) (h' : H') (w0 : W') :
+    met (m (atTheDoor h (atTheDoor h' w0))) = atTheDoor h' w0 :=
+  show met (m (fill (atTheDoor h' w0) (atTheDoor h (atTheDoor h' w0))))
+      = met (fill (atTheDoor h' w0) (m (atTheDoor h (atTheDoor h' w0)))) from
+    congrArg met (hc (atTheDoor h' w0) (atTheDoor h (atTheDoor h' w0)))
+
+/-- info: 'Nest.the_hosts_care_carries_the_whole_inner_door' does not depend on any axioms -/
+#guard_msgs in #print axioms the_hosts_care_carries_the_whole_inner_door
+
+theorem care_for_the_deep_slot_alone_may_rewrite_the_frame {H : Type u} {W' : Type w} (h : H) (w0 : W') :
+    (∀ (v0 : W') (d : door H (door Bool W')), reframe (deepFill v0 d) = deepFill v0 (reframe d)) ∧
+      face (met (reframe (atTheDoor h (atTheDoor false w0)))) ≠ false :=
+  ⟨fun _ _ => rfl, fun e => Bool.noConfusion e⟩
+
+/-- info: 'Nest.care_for_the_deep_slot_alone_may_rewrite_the_frame' does not depend on any axioms -/
+#guard_msgs in #print axioms care_for_the_deep_slot_alone_may_rewrite_the_frame
+
+theorem moves_at_different_depths_pass_each_other {H : Type u} {W : Type v} (f : H → H) (μ : W → W)
+    (d : door H W) : lift μ (onFace f d) = onFace f (lift μ d) :=
+  rfl
+
+/-- info: 'Nest.moves_at_different_depths_pass_each_other' does not depend on any axioms -/
+#guard_msgs in #print axioms moves_at_different_depths_pass_each_other
+
+theorem a_guest_that_reads_the_host_is_unheard_and_orders_the_moves (F : Face.{u, v, w}) :
+    (∀ (σ : door F.State Bool → Bool) (d : door F.State Bool), alike (host F Bool) (vertical σ d) d) ∧
+      copyTheHost (onFace not (atTheDoor false false)) ≠ onFace not (copyTheHost (atTheDoor false false)) :=
+  ⟨fun σ d => a_guest_mover_is_unheard F σ d,
+   fun e => Bool.noConfusion (show true = false from congrArg met e)⟩
+
+/-- info: 'Nest.a_guest_that_reads_the_host_is_unheard_and_orders_the_moves' does not depend on any axioms -/
+#guard_msgs in #print axioms a_guest_that_reads_the_host_is_unheard_and_orders_the_moves
+
+theorem an_error_in_the_deepest_slot_is_heard_nowhere (F : Face.{u, v, w}) (G : Face.{x, y, z})
+    {W' : Type u} (σ : door F.State (door G.State W') → W') (d : door F.State (door G.State W')) :
+    alike (host F (door G.State W')) (deepMove σ d) d ∧
+      alike (pairSeat F.State G W') (deepMove σ d) d :=
+  ⟨fun _ => rfl, fun _ => rfl⟩
+
+/-- info: 'Nest.an_error_in_the_deepest_slot_is_heard_nowhere' does not depend on any axioms -/
+#guard_msgs in #print axioms an_error_in_the_deepest_slot_is_heard_nowhere
+
+theorem an_error_in_the_frame_is_heard_by_the_pair_alone (F : Face.{u, v, w}) {W' : Type x}
+    (s : F.State) (w0 : W') :
+    alike (host F (door Bool W')) (flipFrame (atTheDoor s (atTheDoor false w0)))
+        (atTheDoor s (atTheDoor false w0)) ∧
+      ¬ alike (pairSeat F.State plainBool W') (flipFrame (atTheDoor s (atTheDoor false w0)))
+        (atTheDoor s (atTheDoor false w0)) :=
+  ⟨fun _ => rfl, fun e => Bool.noConfusion (show true = false from e ())⟩
+
+/-- info: 'Nest.an_error_in_the_frame_is_heard_by_the_pair_alone' does not depend on any axioms -/
+#guard_msgs in #print axioms an_error_in_the_frame_is_heard_by_the_pair_alone
+
+theorem an_inner_symmetry_is_unheard_at_both_levels (F : Face.{u, v, w}) (K : Face.{x, y, z})
+    (μ : K.State → K.State) (hu : unheard K μ) (d : door F.State K.State) :
+    alike (host F K.State) (lift μ d) d ∧
+      alike (reseat K (fun e : door F.State K.State => met e)) (lift μ d) d :=
+  ⟨fun _ => rfl, fun p => hu (met d) p⟩
+
+/-- info: 'Nest.an_inner_symmetry_is_unheard_at_both_levels' does not depend on any axioms -/
+#guard_msgs in #print axioms an_inner_symmetry_is_unheard_at_both_levels
+
+theorem between_a_host_and_a_slot_only_the_frame_moves {H : Type u} {H' : Type v} {W' : Type w}
+    (m : door H (door H' W') → door H (door H' W'))
+    (hH : ∀ d, face (m d) = face d)
+    (hW : ∀ v0 d, m (deepFill v0 d) = deepFill v0 (m d)) (h : H) (h' : H') (w0 w1 : W') :
+    face (m (atTheDoor h (atTheDoor h' w0))) = h ∧
+      met (met (m (atTheDoor h (atTheDoor h' w0)))) = w0 ∧
+      face (met (m (atTheDoor h (atTheDoor h' w0)))) = face (met (m (atTheDoor h (atTheDoor h' w1)))) :=
+  ⟨hH (atTheDoor h (atTheDoor h' w0)),
+   (show met (met (m (deepFill w0 (atTheDoor h (atTheDoor h' w0)))))
+        = met (met (deepFill w0 (m (atTheDoor h (atTheDoor h' w0))))) from
+      congrArg (fun e => met (met e)) (hW w0 (atTheDoor h (atTheDoor h' w0)))),
+   (show face (met (m (deepFill w0 (atTheDoor h (atTheDoor h' w1)))))
+        = face (met (deepFill w0 (m (atTheDoor h (atTheDoor h' w1))))) from
+      congrArg (fun e => face (met e)) (hW w0 (atTheDoor h (atTheDoor h' w1))))⟩
+
+/-- info: 'Nest.between_a_host_and_a_slot_only_the_frame_moves' does not depend on any axioms -/
+#guard_msgs in #print axioms between_a_host_and_a_slot_only_the_frame_moves
+
+theorem three_levels_leave_room_to_move {H : Type u} {W' : Type w} (h : H) (w0 : W') :
+    (∀ d : door H (door Bool W'), face (flipFrame d) = face d) ∧
+      (∀ (v0 : W') (d : door H (door Bool W')), flipFrame (deepFill v0 d) = deepFill v0 (flipFrame d)) ∧
+      flipFrame (atTheDoor h (atTheDoor false w0)) ≠ atTheDoor h (atTheDoor false w0) :=
+  ⟨fun _ => rfl, fun _ _ => rfl,
+   fun e => Bool.noConfusion (show true = false from congrArg (fun x => face (met x)) e)⟩
+
+/-- info: 'Nest.three_levels_leave_room_to_move' does not depend on any axioms -/
+#guard_msgs in #print axioms three_levels_leave_room_to_move
+
+end Nest

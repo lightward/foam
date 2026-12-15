@@ -1,0 +1,163 @@
+import Face
+open Room Face
+
+namespace Converse
+
+universe u
+
+def causal {A : Type u} (m : (Nat → A) → Nat → A) : Prop :=
+  ∀ k s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j
+
+def soFar {A : Type u} (s : Nat → A) : Nat → List A
+  | 0 => []
+  | n + 1 => soFar s n ++ [s n]
+
+def played {A : Type u} (g : List A → A) (s : Nat → A) : Nat → A :=
+  fun k => g (soFar s (k + 1))
+
+def nth {A : Type u} (a0 : A) : List A → Nat → A
+  | [], _ => a0
+  | a :: _, 0 => a
+  | _ :: l, j + 1 => nth a0 l j
+
+def sheetOf {A : Type u} (a0 : A) (m : (Nat → A) → Nat → A) : List A → A :=
+  fun l => m (nth a0 l) (Nat.pred l.length)
+
+def before {A : Type u} (a : A) (s : Nat → A) : Nat → A
+  | 0 => a
+  | j + 1 => s j
+
+theorem one_more_is_one_longer {A : Type u} (a : A) : ∀ l : List A, (l ++ [a]).length = l.length + 1
+  | [] => rfl
+  | _ :: l => congrArg (fun n => n + 1) (one_more_is_one_longer a l)
+
+/-- info: 'Converse.one_more_is_one_longer' does not depend on any axioms -/
+#guard_msgs in #print axioms one_more_is_one_longer
+
+theorem the_record_is_as_long_as_the_depth {A : Type u} (s : Nat → A) : ∀ n, (soFar s n).length = n
+  | 0 => rfl
+  | n + 1 => by
+      show (soFar s n ++ [s n]).length = n + 1
+      rw [one_more_is_one_longer (s n) (soFar s n), the_record_is_as_long_as_the_depth s n]
+
+/-- info: 'Converse.the_record_is_as_long_as_the_depth' does not depend on any axioms -/
+#guard_msgs in #print axioms the_record_is_as_long_as_the_depth
+
+theorem one_more_keeps_the_earlier {A : Type u} (a0 a : A) :
+    ∀ (l : List A) (j : Nat), j < l.length → nth a0 (l ++ [a]) j = nth a0 l j
+  | [], _, h => absurd h (Nat.not_lt_zero _)
+  | _ :: _, 0, _ => rfl
+  | _ :: l, j + 1, h => one_more_keeps_the_earlier a0 a l j (Nat.lt_of_succ_lt_succ h)
+
+/-- info: 'Converse.one_more_keeps_the_earlier' does not depend on any axioms -/
+#guard_msgs in #print axioms one_more_keeps_the_earlier
+
+theorem one_more_is_read_at_the_end {A : Type u} (a0 a : A) :
+    ∀ l : List A, nth a0 (l ++ [a]) l.length = a
+  | [] => rfl
+  | _ :: l => one_more_is_read_at_the_end a0 a l
+
+/-- info: 'Converse.one_more_is_read_at_the_end' does not depend on any axioms -/
+#guard_msgs in #print axioms one_more_is_read_at_the_end
+
+theorem the_record_reads_back {A : Type u} (a0 : A) (s : Nat → A) :
+    ∀ n j, j < n → nth a0 (soFar s n) j = s j
+  | 0, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, j, h =>
+      match Nat.lt_or_ge j n with
+      | Or.inl hl => by
+          show nth a0 (soFar s n ++ [s n]) j = s j
+          rw [one_more_keeps_the_earlier a0 (s n) (soFar s n) j
+                (by rw [the_record_is_as_long_as_the_depth s n]; exact hl)]
+          exact the_record_reads_back a0 s n j hl
+      | Or.inr hg => by
+          have e : j = n := Nat.le_antisymm (Nat.le_of_lt_succ h) hg
+          have r := one_more_is_read_at_the_end a0 (s n) (soFar s n)
+          rw [the_record_is_as_long_as_the_depth s n] at r
+          rw [e]
+          exact r
+
+/-- info: 'Converse.the_record_reads_back' does not depend on any axioms -/
+#guard_msgs in #print axioms the_record_reads_back
+
+theorem a_sheet_played_down_the_tower_is_causal {A : Type u} (g : List A → A) : causal (played g) :=
+  fun _ s t h j hj =>
+    congrArg g
+      (agree s t (j + 1) (fun i hi => h i (Nat.le_trans (Nat.le_of_lt_succ hi) hj)))
+where
+  agree (s t : Nat → A) : ∀ n, (∀ j, j < n → s j = t j) → soFar s n = soFar t n
+    | 0, _ => rfl
+    | n + 1, h => by
+        show soFar s n ++ [s n] = soFar t n ++ [t n]
+        rw [agree s t n (fun j hj => h j (Nat.lt_succ_of_lt hj)), h n (Nat.lt_succ_self n)]
+
+/-- info: 'Converse.a_sheet_played_down_the_tower_is_causal' does not depend on any axioms -/
+#guard_msgs in #print axioms a_sheet_played_down_the_tower_is_causal
+
+theorem every_causal_move_is_a_sheet_played_down_the_tower {A : Type u} (a0 : A)
+    (m : (Nat → A) → Nat → A) (hm : causal m) (s : Nat → A) (k : Nat) :
+    m s k = played (sheetOf a0 m) s k := by
+  show m s k = m (nth a0 (soFar s (k + 1))) (Nat.pred (soFar s (k + 1)).length)
+  rw [the_record_is_as_long_as_the_depth s (k + 1)]
+  exact hm k s (nth a0 (soFar s (k + 1)))
+    (fun j hj => (the_record_reads_back a0 s (k + 1) j (Nat.lt_succ_of_le hj)).symm) k (Nat.le_refl k)
+
+/-- info: 'Converse.every_causal_move_is_a_sheet_played_down_the_tower' does not depend on any axioms -/
+#guard_msgs in #print axioms every_causal_move_is_a_sheet_played_down_the_tower
+
+theorem causal_is_exactly_played_where_someone_stands {A : Type u} (a0 : A)
+    (m : (Nat → A) → Nat → A) :
+    causal m ↔ ∃ g : List A → A, ∀ s k, m s k = played g s k :=
+  ⟨fun hm => ⟨sheetOf a0 m, every_causal_move_is_a_sheet_played_down_the_tower a0 m hm⟩,
+   fun ⟨g, hg⟩ k s t h j hj =>
+    ((hg s j).trans (a_sheet_played_down_the_tower_is_causal g k s t h j hj)).trans (hg t j).symm⟩
+
+/-- info: 'Converse.causal_is_exactly_played_where_someone_stands' does not depend on any axioms -/
+#guard_msgs in #print axioms causal_is_exactly_played_where_someone_stands
+
+theorem where_no_one_stands_the_still_move_has_no_sheet :
+    causal (fun s : Nat → Empty => s) ∧ ((List Empty → Empty) → False) :=
+  ⟨fun _ _ _ h => h, fun g => nomatch g []⟩
+
+/-- info: 'Converse.where_no_one_stands_the_still_move_has_no_sheet' does not depend on any axioms -/
+#guard_msgs in #print axioms where_no_one_stands_the_still_move_has_no_sheet
+
+theorem a_record_with_one_before_it {A : Type u} (a : A) (s : Nat → A) :
+    ∀ n, soFar (before a s) (n + 1) = a :: soFar s n
+  | 0 => rfl
+  | n + 1 => by
+      show soFar (before a s) (n + 1) ++ [s n] = a :: (soFar s n ++ [s n])
+      rw [a_record_with_one_before_it a s n]
+      rfl
+
+/-- info: 'Converse.a_record_with_one_before_it' does not depend on any axioms -/
+#guard_msgs in #print axioms a_record_with_one_before_it
+
+theorem every_record_that_has_begun_is_some_towers_record {A : Type u} :
+    ∀ (a : A) (l : List A), ∃ (s : Nat → A) (k : Nat), soFar s (k + 1) = a :: l
+  | a, [] => ⟨fun _ => a, 0, rfl⟩
+  | a, b :: l =>
+      match every_record_that_has_begun_is_some_towers_record b l with
+      | ⟨s, k, h⟩ => ⟨before a s, k + 1, (a_record_with_one_before_it a s (k + 1)).trans (congrArg (List.cons a) h)⟩
+
+/-- info: 'Converse.every_record_that_has_begun_is_some_towers_record' does not depend on any axioms -/
+#guard_msgs in #print axioms every_record_that_has_begun_is_some_towers_record
+
+theorem the_move_fixes_the_sheet_on_every_record_that_has_begun {A : Type u} (g g' : List A → A)
+    (h : ∀ s k, played g s k = played g' s k) (a : A) (l : List A) : g (a :: l) = g' (a :: l) :=
+  match every_record_that_has_begun_is_some_towers_record a l with
+  | ⟨s, k, e⟩ => e ▸ h s k
+
+/-- info: 'Converse.the_move_fixes_the_sheet_on_every_record_that_has_begun' does not depend on any axioms -/
+#guard_msgs in #print axioms the_move_fixes_the_sheet_on_every_record_that_has_begun
+
+theorem the_sheet_is_free_only_on_the_empty_record {A : Type u} (g : List A → A) (a : A) (s : Nat → A)
+    (k : Nat) : played g s k = played (fun l => match l with | [] => a | b :: r => g (b :: r)) s k := by
+  show g (soFar s k ++ [s k])
+    = (fun l => match l with | [] => a | b :: r => g (b :: r)) (soFar s k ++ [s k])
+  cases soFar s k <;> rfl
+
+/-- info: 'Converse.the_sheet_is_free_only_on_the_empty_record' does not depend on any axioms -/
+#guard_msgs in #print axioms the_sheet_is_free_only_on_the_empty_record
+
+end Converse

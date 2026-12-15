@@ -1,0 +1,155 @@
+import Face
+import Witness
+open Room Face Witness
+
+namespace Breaks
+
+universe u v w x
+
+-- local copies of the source definitions (same bodies as in the three files)
+def fill {H : Type u} {W : Type v} (v : W) (d : door H W) : door H W := atTheDoor (face d) v
+def lift {H : Type u} {W : Type v} (μ : W → W) (d : door H W) : door H W :=
+  atTheDoor (face d) (μ (met d))
+def onFace {H : Type u} {W : Type v} (f : H → H) (d : door H W) : door H W :=
+  atTheDoor (f (face d)) (met d)
+def deepMove {H : Type u} {H' : Type v} {W' : Type w} (σ : door H (door H' W') → W')
+    (d : door H (door H' W')) : door H (door H' W') :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (σ d))
+def flipFrame {H : Type u} {W' : Type w} (d : door H (door Bool W')) : door H (door Bool W') :=
+  atTheDoor (face d) (atTheDoor (not (face (met d))) (met (met d)))
+def copyTheHost (d : door Bool Bool) : door Bool Bool := vertical face d
+
+/-! ## B1. Opcode.the_symmetries_are_exactly_the_refillings is a tautology.
+The right-hand side mentions `m` itself; it says only "m keeps the face". -/
+theorem refilling_rhs_is_just_face_kept {H : Type u} {W : Type v} (m : door H W → door H W) :
+    (∀ d, m d = vertical (fun e => met (m e)) d) ↔ (∀ d, face (m d) = face d) :=
+  ⟨fun h d => (show face (m d) = face (vertical (fun e => met (m e)) d) from congrArg face (h d)),
+   fun h d => (congrArg (fun a => atTheDoor a (met (m d))) (h d) :
+      atTheDoor (face (m d)) (met (m d)) = atTheDoor (face d) (met (m d)))⟩
+
+#print axioms refilling_rhs_is_just_face_kept
+
+/-! ## B2. The "exactly" only holds for the faithful `plainFace`. For a face that cannot
+tell its states apart, a move can be unheard and still change the host. -/
+def blindBool : Face.{0, 0, 0} := ⟨Bool, Unit, Unit, fun _ _ => ()⟩
+
+theorem unheard_but_not_a_refilling :
+    unheard (host blindBool Bool) (onFace not) ∧
+      ¬ (∀ d : door Bool Bool, onFace not d = vertical (fun e => met (onFace not e)) d) :=
+  ⟨fun _ _ => rfl,
+   fun h => Bool.noConfusion (show true = false from congrArg face (h (atTheDoor false false)))⟩
+
+#print axioms unheard_but_not_a_refilling
+
+/-! ## B3. Opcode.a_reader_fill_breaks_no_reading uses nothing about σ being a reader
+(no such hypothesis), nor about `vertical`: any door with face `s` qualifies. -/
+theorem any_same_faced_door_breaks_no_reading (F : Face.{u, v, w}) {W : Type x}
+    (d : door F.State W) (w1 : W) :
+    alike (host F W) d (atTheDoor (face d) w1) :=
+  fun _ => rfl
+
+#print axioms any_same_faced_door_breaks_no_reading
+
+/-! ## B4. Nest.the_pairs_moves_are_the_hosts_symmetries is an inclusion, not an equality:
+copyTheHost is a host symmetry that is no lift. -/
+def plainFaceBool : Face.{0, 0, 0} := ⟨Bool, Unit, Bool, fun b _ => b⟩
+
+theorem a_host_symmetry_that_is_no_lift :
+    unheard (host plainFaceBool Bool) copyTheHost ∧
+      ¬ ∃ μ : Bool → Bool, ∀ d, copyTheHost d = lift μ d :=
+  ⟨fun _ _ => rfl,
+   fun ⟨μ, h⟩ =>
+     have e1 : true = μ false := congrArg met (h (atTheDoor true false))
+     have e2 : false = μ false := congrArg met (h (atTheDoor false false))
+     Bool.noConfusion (e1.trans e2.symm)⟩
+
+#print axioms a_host_symmetry_that_is_no_lift
+
+/-! ## B5. Nest.an_error_in_the_deepest_slot_is_heard_nowhere: "nowhere" means "by the two
+faces chosen", and both are defined to read only outer levels. A face that reads the deep slot
+hears it. -/
+def deepReader (H H' W' : Type) : Face := ⟨door H (door H' W'), Unit, W', fun d _ => met (met d)⟩
+
+theorem the_deep_error_is_heard_by_a_deep_reader :
+    ¬ alike (deepReader Unit Unit Bool)
+      (deepMove (fun d => not (met (met d))) (atTheDoor () (atTheDoor () false)))
+      (atTheDoor () (atTheDoor () false)) :=
+  fun h => Bool.noConfusion (h ())
+
+#print axioms the_deep_error_is_heard_by_a_deep_reader
+
+/-! ## B6. Nest.an_error_in_the_frame_is_heard_by_the_pair_alone: also heard by foam's own
+`widen` at the outer level (its extra probe reads the whole inner door). -/
+theorem the_frame_error_is_heard_by_widen (F : Face.{u, v, w}) {W' : Type x} (s : F.State) (w0 : W') :
+    ¬ alike (widen F (door Bool W')) (flipFrame (atTheDoor s (atTheDoor false w0)))
+        (atTheDoor s (atTheDoor false w0)) :=
+  fun h => Bool.noConfusion
+    (congrArg (fun d : door Bool W' => face d)
+      (fork.viaRight.inj (h (fork.viaRight ()))))
+
+#print axioms the_frame_error_is_heard_by_widen
+
+/-! ## B7. Nest.three_levels_leave_room_to_move: two levels already leave room, when the
+reserved coordinate is the slot and not the face. -/
+theorem two_levels_leave_room_to_move :
+    (∀ (v0 : Bool) (d : door Bool Bool), onFace not (fill v0 d) = fill v0 (onFace not d)) ∧
+      onFace not (atTheDoor false false) ≠ atTheDoor false false :=
+  ⟨fun _ _ => rfl, fun e => Bool.noConfusion (congrArg face e)⟩
+
+#print axioms two_levels_leave_room_to_move
+
+/-! ## T1. Tower.respects holds for every function once funext is admitted; it is a hygiene
+hypothesis (needed because foam is axiom-free), not a restriction on m. -/
+def respects {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) : Prop :=
+  ∀ s t, (∀ j, s j = t j) → ∀ j, m s j = m t j
+
+theorem every_move_respects {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) :
+    respects m :=
+  fun s t h j => congrArg (fun f => m f j) (funext h)
+
+#print axioms every_move_respects
+
+/-! ## T2. Tower.a_tower_is_a_door_whose_guest_is_a_tower only computes the projections.
+The stronger statement (an actual round trip) also holds, axiom-free. -/
+def unfold {L : Nat → Type u} (s : (j : Nat) → L j) : door (L 0) ((j : Nat) → L (j + 1)) :=
+  atTheDoor (s 0) (fun j => s (j + 1))
+def refold {L : Nat → Type u} (d : door (L 0) ((j : Nat) → L (j + 1))) : (j : Nat) → L j
+  | 0 => face d
+  | j + 1 => met d j
+
+theorem unfold_refold {L : Nat → Type u} (d : door (L 0) ((j : Nat) → L (j + 1))) :
+    unfold (refold d) = d := rfl
+theorem refold_unfold {L : Nat → Type u} (s : (j : Nat) → L j) : ∀ j, refold (unfold s) j = s j
+  | 0 => rfl
+  | _ + 1 => rfl
+
+#print axioms unfold_refold
+#print axioms refold_unfold
+
+/-! ## T3. The converse of Tower.what_commutes_with_refilling_... also holds (so it is an iff;
+the file understates it). -/
+def refill {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) : (j : Nat) → L j :=
+  fun j => cond (Nat.ble j k) (s j) (t j)
+
+theorem converse {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) (k : Nat)
+    (hfar : ∀ s j, k < j → m s j = s j)
+    (hnear : ∀ s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j) :
+    ∀ s t j, m (refill k s t) j = refill k (m s) t j := by
+  intro s t j
+  cases hb : Nat.ble j k with
+  | true =>
+      show m (refill k s t) j = cond (Nat.ble j k) (m s j) (t j)
+      rw [hb]
+      exact hnear (refill k s t) s
+        (fun i hi => by show cond (Nat.ble i k) (s i) (t i) = s i; rw [Nat.ble_eq_true_of_le hi]; rfl)
+        j (Nat.le_of_ble_eq_true hb)
+  | false =>
+      have hlt : k < j := Nat.gt_of_not_le (fun hle => by rw [Nat.ble_eq_true_of_le hle] at hb; cases hb)
+      show m (refill k s t) j = cond (Nat.ble j k) (m s j) (t j)
+      rw [hb, hfar _ j hlt]
+      show cond (Nat.ble j k) (s j) (t j) = t j
+      rw [hb]; rfl
+
+#print axioms converse
+
+end Breaks

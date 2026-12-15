@@ -1,0 +1,99 @@
+import Face
+open Room Face
+
+namespace Revise
+
+universe u
+
+def refill {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) : (j : Nat) → L j :=
+  fun j => cond (Nat.ble j k) (s j) (t j)
+
+def respects {L : Nat → Type u} (m : ((j : Nat) → L j) → (j : Nat) → L j) : Prop :=
+  ∀ s t, (∀ j, s j = t j) → ∀ j, m s j = m t j
+
+theorem the_near_is_kept {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) (j : Nat) (h : j ≤ k) :
+    refill k s t j = s j := by
+  show cond (Nat.ble j k) (s j) (t j) = s j
+  rw [Nat.ble_eq_true_of_le h]
+  rfl
+
+/-- info: 'Revise.the_near_is_kept' does not depend on any axioms -/
+#guard_msgs in #print axioms the_near_is_kept
+
+theorem the_far_is_refilled {L : Nat → Type u} (k : Nat) (s t : (j : Nat) → L j) (j : Nat) (h : k < j) :
+    refill k s t j = t j := by
+  have hb : Nat.ble j k = false := by
+    cases hc : Nat.ble j k with
+    | false => rfl
+    | true => exact absurd (Nat.lt_of_lt_of_le h (Nat.le_of_ble_eq_true hc)) (Nat.lt_irrefl k)
+  show cond (Nat.ble j k) (s j) (t j) = t j
+  rw [hb]
+  rfl
+
+/-- info: 'Revise.the_far_is_refilled' does not depend on any axioms -/
+#guard_msgs in #print axioms the_far_is_refilled
+
+theorem refilling_with_itself_is_still {L : Nat → Type u} (k : Nat) (s : (j : Nat) → L j) (j : Nat) :
+    refill k s s j = s j := by
+  show cond (Nat.ble j k) (s j) (s j) = s j
+  cases Nat.ble j k <;> rfl
+
+/-- info: 'Revise.refilling_with_itself_is_still' does not depend on any axioms -/
+#guard_msgs in #print axioms refilling_with_itself_is_still
+
+theorem commuting_with_the_cut_is_exactly_carrying_and_blindness {L : Nat → Type u}
+    (m : ((j : Nat) → L j) → (j : Nat) → L j) (hx : respects m) (k : Nat) :
+    (∀ s t j, m (refill k s t) j = refill k (m s) t j) ↔
+      ((∀ s j, k < j → m s j = s j) ∧
+        (∀ s t, (∀ j, j ≤ k → s j = t j) → ∀ j, j ≤ k → m s j = m t j)) :=
+  ⟨fun hc =>
+    ⟨fun s j hj =>
+      ((hx s (refill k s s) (fun i => (refilling_with_itself_is_still k s i).symm) j).trans
+        (hc s s j)).trans (the_far_is_refilled k (m s) s j hj),
+     fun s t ha j hj =>
+      (((hx t (refill k s t)
+            (fun i =>
+              match Nat.lt_or_ge k i with
+              | Or.inl hf => (the_far_is_refilled k s t i hf).symm
+              | Or.inr hn => ((the_near_is_kept k s t i hn).trans (ha i hn)).symm) j).trans
+          (hc s t j)).trans (the_near_is_kept k (m s) t j hj)).symm⟩,
+   fun hk s t j =>
+    match Nat.lt_or_ge k j with
+    | Or.inl hf =>
+        ((hk.1 (refill k s t) j hf).trans (the_far_is_refilled k s t j hf)).trans
+          (the_far_is_refilled k (m s) t j hf).symm
+    | Or.inr hn =>
+        (hk.2 (refill k s t) s (fun i hi => the_near_is_kept k s t i hi) j hn).trans
+          (the_near_is_kept k (m s) t j hn).symm⟩
+
+/-- info: 'Revise.commuting_with_the_cut_is_exactly_carrying_and_blindness' does not depend on any axioms -/
+#guard_msgs in #print axioms commuting_with_the_cut_is_exactly_carrying_and_blindness
+
+theorem what_moves_lies_between_the_kept_and_the_carried {L : Nat → Type u}
+    (m : ((j : Nat) → L j) → (j : Nat) → L j) (hx : respects m) (a b : Nat)
+    (hp : ∀ s j, j < a → m s j = s j)
+    (hc : ∀ s t j, m (refill b s t) j = refill b (m s) t j) :
+    (∀ s j, (j < a ∨ b < j) → m s j = s j) ∧
+      (∀ s t, (∀ j, j ≤ b → s j = t j) → ∀ j, j ≤ b → m s j = m t j) :=
+  ⟨fun s j h =>
+    match h with
+    | Or.inl hl => hp s j hl
+    | Or.inr hr => ((commuting_with_the_cut_is_exactly_carrying_and_blindness m hx b).mp hc).1 s j hr,
+   ((commuting_with_the_cut_is_exactly_carrying_and_blindness m hx b).mp hc).2⟩
+
+/-- info: 'Revise.what_moves_lies_between_the_kept_and_the_carried' does not depend on any axioms -/
+#guard_msgs in #print axioms what_moves_lies_between_the_kept_and_the_carried
+
+theorem with_nothing_between_nothing_moves {L : Nat → Type u}
+    (m : ((j : Nat) → L j) → (j : Nat) → L j) (hx : respects m) (b : Nat)
+    (hp : ∀ s j, j ≤ b → m s j = s j)
+    (hc : ∀ s t j, m (refill b s t) j = refill b (m s) t j) (s : (j : Nat) → L j) (j : Nat) :
+    m s j = s j :=
+  match Nat.lt_or_ge b j with
+  | Or.inl hf => ((commuting_with_the_cut_is_exactly_carrying_and_blindness m hx b).mp hc).1 s j hf
+  | Or.inr hn => hp s j hn
+
+/-- info: 'Revise.with_nothing_between_nothing_moves' does not depend on any axioms -/
+#guard_msgs in #print axioms with_nothing_between_nothing_moves
+
+end Revise

@@ -1,0 +1,172 @@
+import Face
+import Witness
+open Room Face Witness
+
+namespace Opcode
+
+universe u v w x
+
+def fill {H : Type u} {W : Type v} (v : W) (d : door H W) : door H W :=
+  atTheDoor (face d) v
+
+def fillFace {H : Type u} {W : Type v} (k : H) (d : door H W) : door H W :=
+  atTheDoor k (met d)
+
+def plainFace (H : Type u) : Face := ⟨H, Unit, H, fun h _ => h⟩
+
+def echo : Face := ⟨Bool, Bool, Bool, fun b _ => b⟩
+
+theorem every_filling_reads_the_same (F : Face.{u, v, w}) {W : Type u} (s : F.State) (w0 v0 : W)
+    (sl : List F.Probe) :
+    reads (host F W) sl (fill v0 (atTheDoor s w0)) = reads (host F W) sl (atTheDoor s w0) :=
+  the_word_at_the_door_is_unread_at_every_seat F sl s v0 w0
+
+/-- info: 'Opcode.every_filling_reads_the_same' does not depend on any axioms -/
+#guard_msgs in #print axioms every_filling_reads_the_same
+
+theorem the_symmetries_are_exactly_the_refillings {H : Type u} {W : Type v} (m : door H W → door H W) :
+    unheard (host (plainFace H) W) m ↔ ∀ d, m d = vertical (fun e => met (m e)) d :=
+  ⟨fun h d => congrArg (fun a => atTheDoor a (met (m d))) (h d ()),
+   fun h d _ =>
+    show face (m d) = face (vertical (fun e => met (m e)) d) from congrArg face (h d)⟩
+
+/-- info: 'Opcode.the_symmetries_are_exactly_the_refillings' does not depend on any axioms -/
+#guard_msgs in #print axioms the_symmetries_are_exactly_the_refillings
+
+theorem an_unheard_move_may_overwrite_the_slot (F : Face.{u, v, w}) (s : F.State) :
+    unheard (host F Bool) (fill true) ∧ met (fill true (atTheDoor s false)) ≠ false :=
+  ⟨fun _ _ => rfl, fun h => Bool.noConfusion h⟩
+
+/-- info: 'Opcode.an_unheard_move_may_overwrite_the_slot' does not depend on any axioms -/
+#guard_msgs in #print axioms an_unheard_move_may_overwrite_the_slot
+
+theorem the_slot_is_carried_exactly_by_what_commutes_with_refilling {H : Type u} {W : Type v}
+    (m : door H W → door H W) :
+    (∀ v0 d, m (fill v0 d) = fill v0 (m d)) ↔
+      ((∀ h w0, met (m (atTheDoor h w0)) = w0) ∧
+       (∀ h w0 w1, face (m (atTheDoor h w0)) = face (m (atTheDoor h w1)))) :=
+  ⟨fun hc =>
+    ⟨fun h w0 =>
+      show met (m (fill w0 (atTheDoor h w0))) = met (fill w0 (m (atTheDoor h w0))) from
+        congrArg met (hc w0 (atTheDoor h w0)),
+     fun h w0 w1 =>
+      show face (m (fill w0 (atTheDoor h w1))) = face (fill w0 (m (atTheDoor h w1))) from
+        congrArg face (hc w0 (atTheDoor h w1))⟩,
+   fun hk v0 d =>
+    (congr (congrArg atTheDoor (hk.2 (face d) v0 (met d))) (hk.1 (face d) v0) :
+      atTheDoor (face (m (atTheDoor (face d) v0))) (met (m (atTheDoor (face d) v0)))
+        = atTheDoor (face (m (atTheDoor (face d) (met d)))) v0)⟩
+
+/-- info: 'Opcode.the_slot_is_carried_exactly_by_what_commutes_with_refilling' does not depend on any axioms -/
+#guard_msgs in #print axioms the_slot_is_carried_exactly_by_what_commutes_with_refilling
+
+theorem a_reader_fill_merges_the_fillings {H : Type u} {W : Type v} (σ : door H W → W)
+    (hb : ∀ h w0 w1, σ (atTheDoor h w0) = σ (atTheDoor h w1)) (h : H) (w0 w1 : W) :
+    vertical σ (atTheDoor h w0) = vertical σ (atTheDoor h w1) :=
+  congrArg (atTheDoor h) (hb h w0 w1)
+
+/-- info: 'Opcode.a_reader_fill_merges_the_fillings' does not depend on any axioms -/
+#guard_msgs in #print axioms a_reader_fill_merges_the_fillings
+
+theorem a_reader_fill_has_no_way_back {H : Type u} {W : Type v} (σ : door H W → W)
+    (hb : ∀ h w0 w1, σ (atTheDoor h w0) = σ (atTheDoor h w1)) (h : H) {w0 w1 : W} (hw : w0 ≠ w1)
+    (r : door H W → door H W) (hr : ∀ d, r (vertical σ d) = d) : False :=
+  a_merging_map_has_no_section (vertical σ) (s := atTheDoor h w0) (s' := atTheDoor h w1)
+    (fun e => hw (congrArg met e)) (a_reader_fill_merges_the_fillings σ hb h w0 w1) r hr
+
+/-- info: 'Opcode.a_reader_fill_has_no_way_back' does not depend on any axioms -/
+#guard_msgs in #print axioms a_reader_fill_has_no_way_back
+
+theorem no_guest_blind_guess_is_right_twice {H : Type u} {W : Type v} (σ : door H W → W)
+    (hb : ∀ h w0 w1, σ (atTheDoor h w0) = σ (atTheDoor h w1)) (h : H) {w0 w1 : W} (hw : w0 ≠ w1) :
+    ¬ (σ (atTheDoor h w0) = w0 ∧ σ (atTheDoor h w1) = w1) :=
+  fun hg => hw (hg.1.symm.trans ((hb h w0 w1).trans hg.2))
+
+/-- info: 'Opcode.no_guest_blind_guess_is_right_twice' does not depend on any axioms -/
+#guard_msgs in #print axioms no_guest_blind_guess_is_right_twice
+
+theorem a_reader_fill_breaks_no_reading (F : Face.{u, v, w}) {W : Type x} (σ : door F.State W → W)
+    (s : F.State) (w0 w1 : W) :
+    alike (host F W) (vertical σ (atTheDoor s w0)) (atTheDoor s w1) :=
+  fun _ => rfl
+
+/-- info: 'Opcode.a_reader_fill_breaks_no_reading' does not depend on any axioms -/
+#guard_msgs in #print axioms a_reader_fill_breaks_no_reading
+
+theorem a_self_filled_reading_is_a_face_reading {H : Type u} {W : Type v} {X : Type w}
+    (g : door H W → X) (σ : H → W) (h : H) (w0 w1 : W) :
+    g (vertical (fun d => σ (face d)) (atTheDoor h w0))
+      = g (vertical (fun d => σ (face d)) (atTheDoor h w1)) :=
+  rfl
+
+/-- info: 'Opcode.a_self_filled_reading_is_a_face_reading' does not depend on any axioms -/
+#guard_msgs in #print axioms a_self_filled_reading_is_a_face_reading
+
+theorem both_slots_reserved_is_stillness {H : Type u} {W : Type v} (m : door H W → door H W)
+    (hW : ∀ v0 d, m (fill v0 d) = fill v0 (m d))
+    (hH : ∀ k d, m (fillFace k d) = fillFace k (m d)) (d : door H W) : m d = d :=
+  (congr
+    (congrArg atTheDoor
+      (show face (m (fillFace (face d) d)) = face (fillFace (face d) (m d)) from
+        congrArg face (hH (face d) d)))
+    (show met (m (fill (met d) d)) = met (fill (met d) (m d)) from congrArg met (hW (met d) d)) :
+    atTheDoor (face (m d)) (met (m d)) = atTheDoor (face d) (met d))
+
+/-- info: 'Opcode.both_slots_reserved_is_stillness' does not depend on any axioms -/
+#guard_msgs in #print axioms both_slots_reserved_is_stillness
+
+theorem the_slot_is_a_wall_one_seat_wider (F : Face.{u, v, w}) {W : Type x} (s : F.State) (w0 w1 : W) :
+    differOnly (widen F W) (atTheDoor s w0) (atTheDoor s w1) (fork.viaRight ()) :=
+  fun q hq =>
+    match q, hq with
+    | .viaLeft _, _ => rfl
+    | .viaRight (), hq => absurd rfl hq
+
+/-- info: 'Opcode.the_slot_is_a_wall_one_seat_wider' does not depend on any axioms -/
+#guard_msgs in #print axioms the_slot_is_a_wall_one_seat_wider
+
+theorem seats_that_do_not_ask_read_every_filling_the_same (F : Face.{u, v, w}) {W : Type x}
+    (seats : List (List (widen F W).Probe)) (hd : ∀ sl, sl ∈ seats → ¬ hears (widen F W) sl (fork.viaRight ()))
+    (s : F.State) (w0 w1 : W) :
+    witnessed (widen F W) seats (atTheDoor s w0) (atTheDoor s w1) :=
+  a_probe_no_seat_hears_is_dark (widen F W) (the_slot_is_a_wall_one_seat_wider F s w0 w1) seats hd
+
+/-- info: 'Opcode.seats_that_do_not_ask_read_every_filling_the_same' does not depend on any axioms -/
+#guard_msgs in #print axioms seats_that_do_not_ask_read_every_filling_the_same
+
+theorem the_seat_that_asks_reads_the_filling (F : Face.{u, v, w}) {W : Type x} (s : F.State) {w0 w1 : W}
+    (hw : w0 ≠ w1) (sl : List (widen F W).Probe) (hh : hears (widen F W) sl (fork.viaRight ())) :
+    reads (widen F W) sl (atTheDoor s w0) ≠ reads (widen F W) sl (atTheDoor s w1) :=
+  the_seat_that_hears_it_reads_it (widen F W) (x := atTheDoor s w0) (y := atTheDoor s w1)
+    (p := fork.viaRight ())
+    (fun e =>
+      hw (show greet (fun _ => w0) (fun y => y) (fork.viaRight w0 : fork F.Ans W)
+            = greet (fun _ => w0) (fun y => y) (fork.viaRight w1 : fork F.Ans W) from
+          congrArg (greet (fun _ => w0) (fun y => y)) e))
+    sl hh
+
+/-- info: 'Opcode.the_seat_that_asks_reads_the_filling' does not depend on any axioms -/
+#guard_msgs in #print axioms the_seat_that_asks_reads_the_filling
+
+theorem every_extra_reading_is_a_guest_boarded_along_a_seating (F : Face.{u, v, w}) {X : Type x}
+    (r : F.State → X) :
+    reseat (widen F X) (fun s => atTheDoor s (r s)) = sharpen F r :=
+  rfl
+
+/-- info: 'Opcode.every_extra_reading_is_a_guest_boarded_along_a_seating' does not depend on any axioms -/
+#guard_msgs in #print axioms every_extra_reading_is_a_guest_boarded_along_a_seating
+
+theorem a_reserved_probe_may_have_no_free_filling :
+    (¬ hears echo [true] false) ∧
+    (∀ a b : Bool, witnessed echo [[true]] a b → echo.obs a false = echo.obs b false) ∧
+    (∀ a b : Bool, differOnly echo a b false → a = b) :=
+  ⟨(fun h => by
+      cases h with
+      | tail _ h' => cases h'),
+   (fun _ _ hw => the_first_mark_reads (hw [true] (List.Mem.head _))),
+   (fun _ _ hd => hd true (fun e => Bool.noConfusion e))⟩
+
+/-- info: 'Opcode.a_reserved_probe_may_have_no_free_filling' does not depend on any axioms -/
+#guard_msgs in #print axioms a_reserved_probe_may_have_no_free_filling
+
+end Opcode
