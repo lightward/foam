@@ -1,0 +1,57 @@
+import Face
+open Room Face
+
+namespace Rows
+
+def four : Type := door Bool (door Bool (door Bool Bool))
+
+def at4 (h0 h1 h2 w : Bool) : four := atTheDoor h0 (atTheDoor h1 (atTheDoor h2 w))
+
+def refillDeepest (v : Bool) (d : four) : four :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (atTheDoor (face (met (met d))) v))
+
+def flipFirst (d : four) : four :=
+  atTheDoor (face d) (atTheDoor (not (face (met d))) (met (met d)))
+
+def flipSecond (d : four) : four :=
+  atTheDoor (face d)
+    (atTheDoor (face (met d)) (atTheDoor (not (face (met (met d)))) (met (met (met d)))))
+
+def secondReadsFirst (d : four) : four :=
+  atTheDoor (face d) (atTheDoor (face (met d)) (atTheDoor (face (met d)) (met (met (met d)))))
+
+theorem each_keeps_the_host_and_carries_the_deepest (v : Bool) (d : four) :
+    (face (flipFirst d) = face d ∧ flipFirst (refillDeepest v d) = refillDeepest v (flipFirst d)) ∧
+    (face (flipSecond d) = face d ∧ flipSecond (refillDeepest v d) = refillDeepest v (flipSecond d)) ∧
+    (face (secondReadsFirst d) = face d ∧
+      secondReadsFirst (refillDeepest v d) = refillDeepest v (secondReadsFirst d)) :=
+  ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩
+
+/-- info: 'Rows.each_keeps_the_host_and_carries_the_deepest' does not depend on any axioms -/
+#guard_msgs in #print axioms each_keeps_the_host_and_carries_the_deepest
+
+theorem each_moves_its_own_level_alone (d : four) :
+    met (met (flipFirst d)) = met (met d) ∧
+    face (met (flipSecond d)) = face (met d) ∧
+    face (met (secondReadsFirst d)) = face (met d) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- info: 'Rows.each_moves_its_own_level_alone' does not depend on any axioms -/
+#guard_msgs in #print axioms each_moves_its_own_level_alone
+
+theorem two_movers_that_do_not_read_each_other_pass (d : four) :
+    flipFirst (flipSecond d) = flipSecond (flipFirst d) :=
+  rfl
+
+/-- info: 'Rows.two_movers_that_do_not_read_each_other_pass' does not depend on any axioms -/
+#guard_msgs in #print axioms two_movers_that_do_not_read_each_other_pass
+
+theorem a_read_between_two_movers_orders_them :
+    flipFirst (secondReadsFirst (at4 false false false false))
+      ≠ secondReadsFirst (flipFirst (at4 false false false false)) :=
+  fun e => Bool.noConfusion (show false = true from congrArg (fun x : four => face (met (met x))) e)
+
+/-- info: 'Rows.a_read_between_two_movers_orders_them' does not depend on any axioms -/
+#guard_msgs in #print axioms a_read_between_two_movers_orders_them
+
+end Rows
