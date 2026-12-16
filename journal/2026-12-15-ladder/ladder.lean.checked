@@ -1,0 +1,101 @@
+import Face
+open Room Face
+
+namespace Ladder
+
+universe u v
+
+inductive Three where
+  | a
+  | b
+  | c
+
+def next : Three → Three
+  | .a => .b
+  | .b => .c
+  | .c => .a
+
+def beside {H : Type u} {W : Type v} (f : H → H) (g : W → W) (d : door H W) : door H W :=
+  atTheDoor (f (face d)) (g (met d))
+
+def either {P : Type u} {Q : Type v} (f : P → P) (g : Q → Q) : fork P Q → fork P Q :=
+  greet (fun p => .viaLeft (f p)) (fun q => .viaRight (g q))
+
+def inStep : Bool → Bool → Bool
+  | true, true => true
+  | false, false => true
+  | true, false => false
+  | false, true => false
+
+def phase (d : door Bool Bool) : Bool := inStep (face d) (met d)
+
+def turnOne (d : door Bool Bool) : door Bool Bool := atTheDoor (face d) (not (met d))
+
+theorem turning_one_flip_keeps_time_with_both (d : door Bool Bool) :
+    beside not not (turnOne d) = turnOne (beside not not d) :=
+  match d with
+  | (x, y) => by cases x <;> cases y <;> rfl
+
+/-- info: 'Ladder.turning_one_flip_keeps_time_with_both' does not depend on any axioms -/
+#guard_msgs in #print axioms turning_one_flip_keeps_time_with_both
+
+theorem turning_one_flip_swaps_the_four_s_pairs (d : door Bool Bool) :
+    phase (turnOne d) = not (phase d) :=
+  match d with
+  | (x, y) => by cases x <;> cases y <;> rfl
+
+/-- info: 'Ladder.turning_one_flip_swaps_the_four_s_pairs' does not depend on any axioms -/
+#guard_msgs in #print axioms turning_one_flip_swaps_the_four_s_pairs
+
+theorem two_turns_of_a_three_wheel_move_it (t : Three) : next (next t) ≠ t := by
+  cases t <;> intro h <;> exact Three.noConfusion h
+
+/-- info: 'Ladder.two_turns_of_a_three_wheel_move_it' does not depend on any axioms -/
+#guard_msgs in #print axioms two_turns_of_a_three_wheel_move_it
+
+theorem three_turns_of_a_flip_move_it (b : Bool) : not (not (not b)) ≠ b := by
+  cases b <;> intro h <;> exact Bool.noConfusion h
+
+/-- info: 'Ladder.three_turns_of_a_flip_move_it' does not depend on any axioms -/
+#guard_msgs in #print axioms three_turns_of_a_flip_move_it
+
+theorem the_five_keeps_its_flip_side (m : fork Bool Three → fork Bool Three)
+    (h : ∀ x, m (either not next x) = either not next (m x)) (b : Bool) :
+    ∃ c, m (.viaLeft b) = .viaLeft c := by
+  have home : either not next (either not next (fork.viaLeft (Q := Three) b)) = .viaLeft b := by
+    cases b <;> rfl
+  have e : m (.viaLeft b) = either not next (either not next (m (.viaLeft b))) := by
+    rw [← h, ← h, home]
+  revert e
+  cases m (.viaLeft b) with
+  | viaLeft c => intro _; exact ⟨c, rfl⟩
+  | viaRight t =>
+    intro e
+    have e' : t = next (next t) := by
+      injection e
+    exact absurd e'.symm (two_turns_of_a_three_wheel_move_it t)
+
+/-- info: 'Ladder.the_five_keeps_its_flip_side' does not depend on any axioms -/
+#guard_msgs in #print axioms the_five_keeps_its_flip_side
+
+theorem the_five_keeps_its_three_side (m : fork Bool Three → fork Bool Three)
+    (h : ∀ x, m (either not next x) = either not next (m x)) (t : Three) :
+    ∃ s, m (.viaRight t) = .viaRight s := by
+  have home : either not next (either not next (either not next (fork.viaRight (P := Bool) t)))
+      = .viaRight t := by
+    cases t <;> rfl
+  have e : m (.viaRight t) = either not next (either not next (either not next (m (.viaRight t)))) := by
+    rw [← h, ← h, ← h, home]
+  revert e
+  cases m (.viaRight t) with
+  | viaRight s => intro _; exact ⟨s, rfl⟩
+  | viaLeft c =>
+    intro e
+    have e' : c = not (not (not c)) := by
+      injection e
+    exact absurd e'.symm (three_turns_of_a_flip_move_it c)
+
+/-- info: 'Ladder.the_five_keeps_its_three_side' does not depend on any axioms -/
+#guard_msgs in #print axioms the_five_keeps_its_three_side
+
+end Ladder
