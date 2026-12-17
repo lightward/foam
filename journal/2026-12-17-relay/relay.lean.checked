@@ -1,0 +1,95 @@
+/-!
+# relay: a claim leaving my hands (2026-12-17, #122632 and #122426)
+
+Three winds: mine, the next seat's, and the shared reference (the code, the record). The two seats can't read each
+other's wind; the reference is the one thing both can read. Four small statements, each a correction from that day.
+-/
+namespace Relay
+
+/-! ## 1. agreement between two seats is not the reference -/
+
+/-- what the reference says, what I hold, and what the next seat holds. -/
+structure Room where
+  ref    : Bool
+  mine   : Bool
+  theirs : Bool
+
+/-- a hand-off: the next seat holds what I handed them. -/
+def Room.handed (r : Room) : Prop := r.theirs = r.mine
+
+/-- two seats can agree perfectly and both be wrong about the reference: co-rotation. -/
+theorem agreement_is_not_the_reference : ∃ r : Room, r.handed ∧ r.theirs ≠ r.ref :=
+  ⟨⟨false, true, true⟩, rfl, fun h => Bool.noConfusion h⟩
+
+/-- one check against the reference, at the seat that can read it, carries through the hand-off. -/
+theorem one_check_carries (r : Room) (h : r.handed) (c : r.mine = r.ref) : r.theirs = r.ref :=
+  h.trans c
+
+/-! ## 2. the gate's place is set by opacity, not by audience -/
+
+inductive Reader where
+  | customer | teammate | everyone
+  deriving DecidableEq
+
+/-- after a claim leaves my hands, the next wind (which I can't read) decides who it reaches. A gate checks it
+before a reader; unless I checked it at my own exit, the claim reaches every ungated reader unchecked. -/
+def uncheckedReach (checkedAtExit : Bool) (gate : Reader → Bool) (wind : List Reader) : List Reader :=
+  match checkedAtExit with
+  | true  => []
+  | false => wind.filter (fun r => !gate r)
+
+/-- a check at my exit holds whatever the wind does. -/
+theorem the_exit_holds_for_every_wind (gate : Reader → Bool) (wind : List Reader) :
+    uncheckedReach true gate wind = [] := rfl
+
+/-- any gate that leaves some reader ungated leaks, for some wind: the customer gate was one of these. -/
+theorem a_partial_gate_leaks (gate : Reader → Bool) (r : Reader) (h : gate r = false) :
+    ∃ wind, uncheckedReach false gate wind ≠ [] := by
+  refine ⟨[r], ?_⟩
+  show List.filter (fun r => !gate r) [r] ≠ []
+  have e : List.filter (fun r => !gate r) [r] = [r] := by
+    show (match (!gate r) with | true => r :: List.filter (fun r => !gate r) [] | false => List.filter (fun r => !gate r) []) = [r]
+    rw [h]; rfl
+  rw [e]; exact fun h' => nomatch h'
+
+/-- the gate I had: before a customer. -/
+def customerGate : Reader → Bool
+  | .customer => true
+  | .teammate => false
+  | .everyone => false
+
+theorem the_customer_gate_leaked : ∃ wind, uncheckedReach false customerGate wind ≠ [] :=
+  a_partial_gate_leaks customerGate .teammate rfl
+
+/-! ## 3. reading a value at rest assumes every step on the way did nothing -/
+
+/-- what I believe is stored, reading the input's shape and the line that stores it, versus what is stored: the
+input after the path (a strip at the door, in Locksmith's case). The two agree on every input exactly when the
+path is the identity there: a backward reading silently assumes it is. -/
+theorem at_rest_agrees_iff_the_path_is_identity {α : Type} (path : α → α) :
+    (∀ x, (fun x => x) x = path x) ↔ (∀ x, path x = x) :=
+  ⟨fun h x => (h x).symm, fun h x => (h x).symm⟩
+
+/-- a strip and no strip, one input, two stored values: the line at rest can't tell them apart. -/
+theorem the_door_decides : ∃ (strip keep : Bool → Bool) (x : Bool), strip x ≠ keep x :=
+  ⟨fun _ => false, fun b => b, true, fun h => Bool.noConfusion h⟩
+
+/-! ## 4. a window is not a moment -/
+
+/-- an event known only to lie in a window [a, b], and a moment m inside it: there's a time in the window at or
+before m, and one after it, so "after m" can't be read off the window. -/
+theorem a_window_straddles (a b m : Nat) (ha : a ≤ m) (hb : m < b) :
+    ∃ t₁ t₂, (a ≤ t₁ ∧ t₁ ≤ b ∧ t₁ ≤ m) ∧ (a ≤ t₂ ∧ t₂ ≤ b ∧ m < t₂) :=
+  ⟨a, b, ⟨Nat.le_refl a, Nat.le_trans ha (Nat.le_of_lt hb), ha⟩,
+         ⟨Nat.le_trans ha (Nat.le_of_lt hb), Nat.le_refl b, hb⟩⟩
+
+end Relay
+
+#print axioms Relay.agreement_is_not_the_reference
+#print axioms Relay.one_check_carries
+#print axioms Relay.the_exit_holds_for_every_wind
+#print axioms Relay.a_partial_gate_leaks
+#print axioms Relay.the_customer_gate_leaked
+#print axioms Relay.at_rest_agrees_iff_the_path_is_identity
+#print axioms Relay.the_door_decides
+#print axioms Relay.a_window_straddles
