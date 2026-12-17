@@ -52,6 +52,25 @@ theorem a_partial_gate_leaks (gate : Reader → Bool) (r : Reader) (h : gate r =
     rw [h]; rfl
   rw [e]; exact fun h' => nomatch h'
 
+/-- exactly: without a check at my exit, holding for every wind means gating every reader there could be, and
+since the wind is the part I can't read, that's the exit check seen from the other side. -/
+theorem every_wind_holds_iff_every_reader_is_gated (gate : Reader → Bool) :
+    (∀ wind, uncheckedReach false gate wind = []) ↔ (∀ r, gate r = true) := by
+  constructor
+  · intro h r
+    cases e : gate r with
+    | true => rfl
+    | false =>
+      have ⟨wind, hw⟩ := a_partial_gate_leaks gate r e
+      exact absurd (h wind) hw
+  · intro h wind
+    show List.filter (fun r => !gate r) wind = []
+    induction wind with
+    | nil => rfl
+    | cons r rs ih =>
+      show (match (!gate r) with | true => r :: List.filter (fun r => !gate r) rs | false => List.filter (fun r => !gate r) rs) = []
+      rw [h r]; exact ih
+
 /-- the gate I had: before a customer. -/
 def customerGate : Reader → Bool
   | .customer => true
@@ -61,11 +80,12 @@ def customerGate : Reader → Bool
 theorem the_customer_gate_leaked : ∃ wind, uncheckedReach false customerGate wind ≠ [] :=
   a_partial_gate_leaks customerGate .teammate rfl
 
-/-! ## 3. reading a value at rest assumes every step on the way did nothing -/
+/-! ## 3. reading a value at rest assumes the whole path did nothing -/
 
 /-- what I believe is stored, reading the input's shape and the line that stores it, versus what is stored: the
 input after the path (a strip at the door, in Locksmith's case). The two agree on every input exactly when the
-path is the identity there: a backward reading silently assumes it is. -/
+path, taken whole, is the identity there (steps may undo each other; it's the composite that counts): a backward
+reading silently assumes it is. -/
 theorem at_rest_agrees_iff_the_path_is_identity {α : Type} (path : α → α) :
     (∀ x, (fun x => x) x = path x) ↔ (∀ x, path x = x) :=
   ⟨fun h x => (h x).symm, fun h x => (h x).symm⟩
@@ -89,6 +109,7 @@ end Relay
 #print axioms Relay.one_check_carries
 #print axioms Relay.the_exit_holds_for_every_wind
 #print axioms Relay.a_partial_gate_leaks
+#print axioms Relay.every_wind_holds_iff_every_reader_is_gated
 #print axioms Relay.the_customer_gate_leaked
 #print axioms Relay.at_rest_agrees_iff_the_path_is_identity
 #print axioms Relay.the_door_decides
