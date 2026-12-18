@@ -1,0 +1,102 @@
+/-!
+# a budget that can't read silence (2026-12-17, everyoneishere 1f5ab48 → 23e0d46)
+
+A fresh reader found that in.here's `| way_in` filter could be made slow: each call re-read the drawing seat's
+pointers, and a call for a room the seat doesn't reach writes nothing, so the render's length limit, which counts
+output, never saw the work. 2000 calls on a 300-line tape took 10.6s. The fix read the pointers once per drawing.
+
+Four statements: an output budget is blind to silent work; the loop that did it; reach's privacy wants every miss to
+cost the same; and what reading once buys.
+-/
+namespace Silence
+
+/-- one step of a run: the work it does, and the output it writes. -/
+structure Step where
+  work : Nat
+  out  : Nat
+
+def workOf : List Step → Nat
+  | []      => 0
+  | s :: ss => s.work + workOf ss
+
+def outOf : List Step → Nat
+  | []      => 0
+  | s :: ss => s.out + outOf ss
+
+/-! ## 1. an output budget can't see silent work -/
+
+/-- for any limit at all, a run that writes nothing does more work than the limit. -/
+theorem silence_outruns_any_limit (limit : Nat) :
+    ∃ run : List Step, outOf run = 0 ∧ limit < workOf run :=
+  ⟨[⟨limit + 1, 0⟩], rfl, Nat.lt_succ_self limit⟩
+
+/-- and every output budget admits it: nothing written, nothing over. -/
+theorem an_output_budget_admits_silence (limit : Nat) (run : List Step) (h : outOf run = 0) :
+    outOf run ≤ limit :=
+  h ▸ Nat.zero_le limit
+
+/-- only a budget on the work itself refuses it (the house's beats). -/
+theorem a_work_budget_refuses (limit : Nat) :
+    ¬ (workOf [⟨limit + 1, 0⟩] ≤ limit) :=
+  Nat.not_succ_le_self limit
+
+/-! ## 2. the loop: n calls that each find nothing -/
+
+def emptyCalls : Nat → Nat → List Step
+  | 0,     _ => []
+  | n + 1, c => ⟨c, 0⟩ :: emptyCalls n c
+
+theorem empty_calls_write_nothing (n c : Nat) : outOf (emptyCalls n c) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => show 0 + outOf (emptyCalls n c) = 0; rw [ih]
+
+/-- the work is every call's whole cost, n times over: calls × (a pointer read the length of the tape). -/
+theorem empty_calls_cost_every_call (n c : Nat) : workOf (emptyCalls n c) = n * c := by
+  induction n with
+  | zero => exact (Nat.zero_mul c).symm
+  | succ n ih =>
+    show c + workOf (emptyCalls n c) = (n + 1) * c
+    rw [ih, Nat.succ_mul, Nat.add_comm]
+
+/-! ## 3. reach's privacy wants every miss to cost the same -/
+
+/-- what a looker can observe of a lookup: its answer, and what it cost. -/
+structure Seen where
+  answer : Option Nat
+  cost   : Nat
+  deriving DecidableEq
+
+/-- two misses (a room you don't reach, a room that isn't there) that cost differently can be told apart, even
+when both answer nothing: timing is an answer too. -/
+theorem unequal_misses_are_told_apart (c₁ c₂ : Nat) (h : c₁ ≠ c₂) :
+    (⟨none, c₁⟩ : Seen) ≠ ⟨none, c₂⟩ :=
+  fun e => h (congrArg Seen.cost e)
+
+/-- a refusal of one cost for every miss shows every looker the same thing: unreached and nonexistent alike. -/
+theorem a_constant_refusal_says_nothing {Key : Type} (c : Nat) (k₁ k₂ : Key) :
+    (fun (_ : Key) => (⟨none, c⟩ : Seen)) k₁ = (fun (_ : Key) => (⟨none, c⟩ : Seen)) k₂ :=
+  rfl
+
+/-! ## 4. what reading once buys -/
+
+/-- n lookups, each re-reading the pointers (p) before looking (l), against reading the pointers once. -/
+def uncached (n p l : Nat) : Nat := n * (p + l)
+def cached   (n p l : Nat) : Nat := p + n * l
+
+/-- from one call on, reading once never costs more. -/
+theorem reading_once_is_never_more (n p l : Nat) (h : 0 < n) : cached n p l ≤ uncached n p l := by
+  show p + n * l ≤ n * (p + l)
+  rw [Nat.mul_add]
+  exact Nat.add_le_add_right (Nat.le_mul_of_pos_left p h) (n * l)
+
+end Silence
+
+#print axioms Silence.silence_outruns_any_limit
+#print axioms Silence.an_output_budget_admits_silence
+#print axioms Silence.a_work_budget_refuses
+#print axioms Silence.empty_calls_write_nothing
+#print axioms Silence.empty_calls_cost_every_call
+#print axioms Silence.unequal_misses_are_told_apart
+#print axioms Silence.a_constant_refusal_says_nothing
+#print axioms Silence.reading_once_is_never_more
