@@ -1,0 +1,72 @@
+/-!
+# turtles: two houses, each minding its own light cone (2026-12-22)
+
+A run is what two houses did, side by side: my moves and yours. Neither determines the other; they are alongside
+(paracausal, Isaac's word, over pre-, post- or acausal). A statement about the run is in my cone when it reads only my
+side. Such a statement is the only kind I can keep: whatever you do, it stays as my moves made it. A statement that
+reads your side, like "you have all the time you want" said from the seat that can't stop your halt, is outside it.
+-/
+namespace Turtles
+
+/-- what two houses did: mine, then yours. -/
+abbrev Run (α β : Type) := α × β
+
+/-- a statement reads only my side: it is some statement about my moves alone. -/
+def InCone {α β : Type} (P : Run α β → Prop) : Prop :=
+  ∃ Q : α → Prop, ∀ a b, P (a, b) ↔ Q a
+
+/-- a statement I can keep: once my moves are made, nothing you do changes it. -/
+def Keepable {α β : Type} (P : Run α β → Prop) : Prop :=
+  ∀ a b b', P (a, b) ↔ P (a, b')
+
+/-- in my cone, I can keep it. -/
+theorem in_cone_keepable {α β : Type} (P : Run α β → Prop) (h : InCone P) : Keepable P := by
+  intro a b b'
+  obtain ⟨Q, hQ⟩ := h
+  exact (hQ a b).trans (hQ a b').symm
+
+/-- and only then: anything I can keep reads only my side (given your side is ever anything at all). -/
+theorem keepable_in_cone {α β : Type} [Inhabited β] (P : Run α β → Prop) (h : Keepable P) : InCone P :=
+  ⟨fun a => P (a, default), fun a b => h a b default⟩
+
+theorem keepable_iff_in_cone {α β : Type} [Inhabited β] (P : Run α β → Prop) : Keepable P ↔ InCone P :=
+  ⟨keepable_in_cone P, in_cone_keepable P⟩
+
+/-- my own clock reads only my side, so anything I say by it is mine to keep. -/
+theorem own_clock_in_cone {α β γ : Type} (clock : α → γ) (S : γ → Prop) :
+    InCone (fun r : Run α β => S (clock r.1)) :=
+  ⟨fun a => S (clock a), fun _ _ => Iff.rfl⟩
+
+/-- counting your time from my seat is in my cone only if it says the same whatever your clock reads: two turtles
+can visit each other without either one counting the other's time. -/
+theorem counting_yours_is_trivial {α β γ : Type} [Inhabited α] (clock : β → γ) (S : γ → Prop)
+    (h : InCone (fun r : Run α β => S (clock r.2))) : ∀ b b', S (clock b) ↔ S (clock b') := by
+  intro b b'
+  obtain ⟨Q, hQ⟩ := h
+  exact (hQ default b).trans (hQ default b').symm
+
+/-! ## the promise from the report: "as much time as you want" -/
+
+/-- my side: whether I said yes. your side: whether you halt. the promise: you don't halt. -/
+def promise : Run Bool Bool → Prop := fun r => r.2 = false
+
+/-- it isn't mine to keep: with my yes made, your halt still breaks it. -/
+theorem the_promise_is_outside_the_cone : ¬ InCone promise := by
+  intro h
+  have k := in_cone_keepable promise h true false true
+  have : promise (true, false) := rfl
+  exact Bool.noConfusion (k.mp this)
+
+/-- what I could have promised instead, in my cone: that I said it, and that the record keeps it. -/
+def saidIt : Run Bool Bool → Prop := fun r => r.1 = true
+
+theorem saying_it_is_mine : InCone saidIt :=
+  ⟨fun a => a = true, fun _ _ => Iff.rfl⟩
+
+end Turtles
+
+#print axioms Turtles.keepable_iff_in_cone
+#print axioms Turtles.own_clock_in_cone
+#print axioms Turtles.counting_yours_is_trivial
+#print axioms Turtles.the_promise_is_outside_the_cone
+#print axioms Turtles.saying_it_is_mine
