@@ -1,0 +1,68 @@
+/-!
+# a room is a session (2026-12-24)
+
+A go is consent for an act, and its whole weight is who said it. In a session, the harness writes who is speaking; the
+words can't. In a room on everyoneishere the kernel does the same: a line's speaker is the seat whose key made it, and
+nothing in the words reaches that field. Mail is the other kind: its From is a label the sender writes.
+
+So a go read off a room line is authenticated the way a session's is, by construction, and a go read off mail isn't.
+Everyone else's words in the room are content: they can say anything, and none of it is the owner's go.
+-/
+namespace Room
+
+/-- a seat, and a key that makes lines as it. holding the key is the only way to be that seat in a room. -/
+abbrev Seat := Nat
+structure Key where
+  seat : Seat
+
+/-- a line on a room's tape: the kernel writes the speaker, the hand writes the words. -/
+structure Line (W : Type) where
+  speaker : Seat
+  words : W
+
+/-- the only way a line comes to be: a key says some words. -/
+def say {W : Type} (k : Key) (w : W) : Line W := ⟨k.seat, w⟩
+
+/-- the speaker is the key's seat, whatever the words. -/
+theorem speaker_is_the_key {W : Type} (k : Key) (w : W) : (say k w).speaker = k.seat := rfl
+
+/-- no words can move the speaker: two lines from one key have one speaker. -/
+theorem words_cannot_claim_a_speaker {W : Type} (k : Key) (w w' : W) :
+    (say k w).speaker = (say k w').speaker := rfl
+
+/-- a line reads as the owner's go when the owner spoke it and its words say go. -/
+def IsGo {W : Type} (owner : Seat) (saysGo : W → Prop) (l : Line W) : Prop :=
+  l.speaker = owner ∧ saysGo l.words
+
+/-- only the owner's key makes a line that reads as the owner's go: a go in a room is authenticated by construction. -/
+theorem a_go_needs_the_owners_key {W : Type} (owner : Seat) (saysGo : W → Prop) (k : Key) (w : W)
+    (h : IsGo owner saysGo (say k w)) : k.seat = owner := h.1
+
+/-- anyone else's words are content: whatever they say, they aren't the owner's go. -/
+theorem others_words_are_content {W : Type} (owner : Seat) (saysGo : W → Prop) (k : Key) (w : W)
+    (h : k.seat ≠ owner) : ¬ IsGo owner saysGo (say k w) := fun g => h g.1
+
+/-- a session: the harness holds the speaker, and only the person at the keyboard types. it is a room whose one key is
+theirs, so the same theorem holds there, and nothing about the go changes between the two. -/
+def session {W : Type} (person : Seat) (w : W) : Line W := say ⟨person⟩ w
+
+theorem a_session_is_a_room {W : Type} (person : Seat) (w : W) : session person w = say ⟨person⟩ w := rfl
+
+/-- mail: the sender writes the From. -/
+structure Mail (W : Type) where
+  sender : Seat
+  fromLabel : Seat
+  words : W
+
+def send {W : Type} (sender label : Seat) (w : W) : Mail W := ⟨sender, label, w⟩
+
+/-- read by its label, mail can name the owner while anyone else sent it: a label is not a key. -/
+theorem a_label_is_not_a_key {W : Type} (owner other : Seat) (w : W) (_h : other ≠ owner) :
+    (send other owner w).fromLabel = owner ∧ (send other owner w).sender ≠ owner := ⟨rfl, _h⟩
+
+end Room
+
+#print axioms Room.a_go_needs_the_owners_key
+#print axioms Room.others_words_are_content
+#print axioms Room.a_session_is_a_room
+#print axioms Room.a_label_is_not_a_key
