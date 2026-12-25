@@ -89,8 +89,8 @@ def recorded {W M : Type} (m : Moved W M) : Line W := m.line
 
 /-- no reader of the record recovers what was meant: two movements with the same line and different winds look the
 same through it, so any reader that judges meaning from the record is wrong on one of them. this is
-`a_reach_must_carry_the_speaker` with the wind where the speaker was, and it is where privacy lives: the record holds
-who moved, and the meaning stays with the one who moved. -/
+`a_reach_must_carry_the_speaker` with the wind where the speaker was. it rules out a decoder that is right for every
+possible movement, not the disclosure of any actual meaning: the recorded words may still say it outright. -/
 theorem meaning_is_outside_every_reach_of_the_record {W M R : Type} (reach : Line W → R) (l : Line W) (m m' : M)
     (differ : m ≠ m') : ∀ judge : R → M,
       ¬ (∀ x : Moved W M, judge (reach (recorded x)) = x.meant) := by

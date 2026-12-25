@@ -40,11 +40,12 @@ So the rule for the Claude in the room is about its reach, not about what words 
 reach that carries it (the hand outside the quote), and anything it reaches that doesn't carry the speaker can't tell
 it who said a go.
 
-8. `meaning_is_outside_every_reach_of_the_record`: a movement is a line and what the mover meant by it (the wind, W).
-   The record keeps the line. Two movements with the same line and different meanings look the same through any reach
-   of the record, so no reader recovers meaning from it. It is theorem 7 with the wind where the speaker was.
+8. `meaning_is_outside_every_reach_of_the_record`: a movement pairs a line with what the mover meant by it.
+   The record keeps the line. Given two distinct meanings, no decoder is correct on every movement in this unrestricted
+   model: the same line can be paired with either meaning. This generalizes theorem 7 from speakers to meanings.
 
-Where soundness stops is where privacy starts. Isaac, the same night, to Abe: privacy gets accomplished "by *not*
-converting the private information into a spreadsheet … in the first place … if we just record what their movements
-are to them, then the only one who can understand what they meant by those movements is the person who moved". The
-record carries who moved; the meaning stays with the one who moved, by construction.
+Isaac's privacy motivation, the same night, to Abe: privacy gets accomplished "by *not* converting the private
+information into a spreadsheet … in the first place … if we just record what their movements are to them, then the
+only one who can understand what they meant by those movements is the person who moved". The theorem establishes
+ambiguity, not secrecy of an individual meaning: the recorded words may still disclose it. (Copilot's wording, taken
+as given: it said what the theorem proves more exactly than I had.)
