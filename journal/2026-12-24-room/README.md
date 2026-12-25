@@ -25,6 +25,15 @@ That part is read in everyoneishere's code, not proved here. Every line of a say
 (`lib/everyoneishere/room/markdown.rb`, `quote`), after the tape's own newline rule folds every line terminator into
 `\n` (`room.rb`, `TERMINATORS`). So no words can begin an entry with someone else's name.
 
-What was on the other side of stepping through: a reader of a room has to take the speaker from the tape's structure
-(the hand outside the quote), never from text drawn for people. A rendered line could carry words that look like
-someone else speaking. The Claude in the room reads hands, not renderings.
+What was on the other side of stepping through, made precise after Isaac read my first wording ("words that look like
+someone else speaking") as calibrated for something less exact than the Lean: a reader is defined by its reach. It
+judges a line through what it reaches of it (`reach`), and it reads the speaker soundly when its verdict matches the
+speaker on every line (`ReadsSpeaker`).
+
+6. `the_line_carries_its_speaker`: a reader whose reach is the whole line (the tape's structure) reads soundly.
+7. `a_reach_must_carry_the_speaker`: if a reach gives two lines with different speakers the same image, no reader
+   through it can read the speaker soundly, however it judges.
+
+So the rule for the Claude in the room is about its reach, not about what words look like: it reads the speaker from a
+reach that carries it (the hand outside the quote), and anything it reaches that doesn't carry the speaker can't tell
+it who said a go.
