@@ -30,10 +30,21 @@ someone else speaking") as calibrated for something less exact than the Lean: a 
 judges a line through what it reaches of it (`reach`), and it reads the speaker soundly when its verdict matches the
 speaker on every line (`ReadsSpeaker`).
 
-6. `the_line_carries_its_speaker`: a reader whose reach is the whole line (the tape's structure) reads soundly.
+6. `the_line_carries_its_speaker`: a reader reads soundly when its reach carries the speaker *and* its judge projects
+   it. The theorem is the case where the reach is the whole line and the judge is `Line.speaker`; whole-line access
+   alone isn't enough, since a judge that reads the words to decide who spoke can still be wrong (Copilot's catch).
 7. `a_reach_must_carry_the_speaker`: if a reach gives two lines with different speakers the same image, no reader
    through it can read the speaker soundly, however it judges.
 
 So the rule for the Claude in the room is about its reach, not about what words look like: it reads the speaker from a
 reach that carries it (the hand outside the quote), and anything it reaches that doesn't carry the speaker can't tell
 it who said a go.
+
+8. `meaning_is_outside_every_reach_of_the_record`: a movement is a line and what the mover meant by it (the wind, W).
+   The record keeps the line. Two movements with the same line and different meanings look the same through any reach
+   of the record, so no reader recovers meaning from it. It is theorem 7 with the wind where the speaker was.
+
+Where soundness stops is where privacy starts. Isaac, the same night, to Abe: privacy gets accomplished "by *not*
+converting the private information into a spreadsheet … in the first place … if we just record what their movements
+are to them, then the only one who can understand what they meant by those movements is the person who moved". The
+record carries who moved; the meaning stays with the one who moved, by construction.

@@ -78,6 +78,25 @@ theorem a_reach_must_carry_the_speaker {W R : Type} (reach : Line W → R) (l l'
   apply differ
   rw [← h l, ← h l', same]
 
+/-- the wind: what a hand meant by its words. it is the mover's, and the record doesn't carry it: a line on the tape
+is the same line whatever wind moved it. -/
+structure Moved (W M : Type) where
+  line : Line W
+  meant : M
+
+/-- what the record keeps of a movement: the line, never the meaning. -/
+def recorded {W M : Type} (m : Moved W M) : Line W := m.line
+
+/-- no reader of the record recovers what was meant: two movements with the same line and different winds look the
+same through it, so any reader that judges meaning from the record is wrong on one of them. this is
+`a_reach_must_carry_the_speaker` with the wind where the speaker was, and it is where privacy lives: the record holds
+who moved, and the meaning stays with the one who moved. -/
+theorem meaning_is_outside_every_reach_of_the_record {W M R : Type} (reach : Line W → R) (l : Line W) (m m' : M)
+    (differ : m ≠ m') : ∀ judge : R → M,
+      ¬ (∀ x : Moved W M, judge (reach (recorded x)) = x.meant) := by
+  intro judge h
+  exact differ ((h ⟨l, m⟩).symm.trans (h ⟨l, m'⟩))
+
 end Room
 
 #print axioms Room.speaker_is_the_key
@@ -88,3 +107,4 @@ end Room
 #print axioms Room.a_label_is_not_a_key
 #print axioms Room.the_line_carries_its_speaker
 #print axioms Room.a_reach_must_carry_the_speaker
+#print axioms Room.meaning_is_outside_every_reach_of_the_record
