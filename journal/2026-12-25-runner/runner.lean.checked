@@ -1,3 +1,6 @@
+import Witness
+open Face
+
 /-!
 # the runner is nobody (2026-12-25)
 
@@ -114,6 +117,34 @@ theorem exhaust_alone_is_nobody {W : Type} (idle : List W) :
     | head => rfl
     | tail _ h => exact ih x h
 
+/-! ## in foam's own terms (`grown/Witness.lean`)
+
+The record is a state a face can be read at; a probe is a seat, asking "was this seat acted as?"; the answer is that
+proposition. The runner's results then say, through foam's witness: an act is never dark, and content is unheard.
+-/
+
+/-- the record as a face: probe a seat, and the answer is whether the record's shape says it was acted as. only the
+shape is read, never a line's content. -/
+def recordFace (W : Type) : Face := ⟨List (Line W), Seat, Prop, fun log s => some s ∈ shape log⟩
+
+/-- a record with an act on it and a record that's nobody's are never alike: the seat that was acted as, heard at a
+witness seat, parts them. no amount of exhaust on either side changes that. -/
+theorem an_act_is_never_dark {W : Type} (log nobody : List (Line W)) (seat : Seat)
+    (acted : some seat ∈ shape log) (h : Nobody nobody) :
+    ¬ Witness.witnessed (recordFace W) [[seat]] log nobody := by
+  intro hw
+  have e : Witness.reads (recordFace W) [seat] log = Witness.reads (recordFace W) [seat] nobody :=
+    hw [seat] (List.Mem.head _)
+  have e1 : (some seat ∈ shape log) = (some seat ∈ shape nobody) := List.cons.inj e |>.1
+  have there : some seat ∈ shape nobody := e1 ▸ acted
+  have z : some seat = none := h _ there
+  cases z
+
+/-- content is a word in the body: two records with the same shape are alike to the face, whatever their lines say. -/
+theorem content_is_unheard {W : Type} (log log' : List (Line W)) (h : shape log = shape log') :
+    alike (recordFace W) log log' :=
+  fun s => congrArg (fun sh => some s ∈ sh) h
+
 end Runner
 
 #print axioms Runner.the_record_only_grows
@@ -122,3 +153,5 @@ end Runner
 #print axioms Runner.acting_voids_being_nobody
 #print axioms Runner.exhaust_alone_is_nobody
 #print axioms Runner.a_use_is_emitted
+#print axioms Runner.an_act_is_never_dark
+#print axioms Runner.content_is_unheard

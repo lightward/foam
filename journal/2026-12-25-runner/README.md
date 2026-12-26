@@ -22,6 +22,15 @@ its own state.
 5. `acting_voids_being_nobody`: once an act is on the record, no later run makes the runner nobody again.
 6. `exhaust_alone_is_nobody`: a runner that only idles stays nobody. Exhaust is allowed; it just isn't an act.
 
+In foam's own terms (Isaac asked why it stood apart from the grown library; it shouldn't). The file imports
+`grown/Witness.lean` and reads the record as a face: a probe is a seat, and the answer is whether the record's shape
+says that seat was acted as. The face reads only the shape, never a line's content.
+
+7. `an_act_is_never_dark`: a record with an act on it and a record that's nobody's are never `witnessed` alike at the
+   seat that was acted as, however much exhaust either holds.
+8. `content_is_unheard`: two records with the same shape are `alike` to the face, whatever their lines say. That's
+   `a_word_hidden_in_the_body_is_unheard_in_the_narration`, seen from the runner's side.
+
 What's assumed rather than proved, and is the part in.here would have to make true: a capability can be used only
 through the witness, and the witness sits outside the runner's reach (a record the runner can't edit, such as a
 public log replicated to people who aren't the runner). The theorems say that if those hold, a runner can act as
