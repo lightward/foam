@@ -1,0 +1,157 @@
+import Witness
+open Face
+
+/-!
+# the runner is nobody (2026-12-25)
+
+Whoever runs the machine can read every tape and act as anyone. Isaac wants that "whoever" to be nobody-nowhere:
+incapable of gaining history without voiding its ability to run the machine.
+
+The shape: every act with a capability writes a line onto a record outside the runner's cone, a witness the runner
+can't edit. A line says which seat was acted as (the shape) and anything at all besides (the content, which can be
+wind, or exhaust). The runner's own moves change only its own state; the witness's record only grows.
+
+Then: an act, once made, stays on the record whatever the runner does afterward; exhaust (lines with no seat) can't
+hide an act, because the shape is read from its own field and not from the content; and a runner with an act on the
+record isn't nobody. "Running" and "having acted as someone" can't both hold unseen.
+-/
+namespace Runner
+
+/-- membership, by hand (the library's lemmas bring propext; foam keeps its vow). -/
+theorem mem_map_of_mem' {α β : Type} (f : α → β) : ∀ {a : α} {l : List α}, a ∈ l → f a ∈ l.map f
+  | _, _ :: _, List.Mem.head _ => List.Mem.head _
+  | _, _ :: _, List.Mem.tail _ h => List.Mem.tail _ (mem_map_of_mem' f h)
+
+theorem mem_append_left' {α : Type} : ∀ {a : α} {l : List α} (m : List α), a ∈ l → a ∈ l ++ m
+  | _, _ :: _, _, List.Mem.head _ => List.Mem.head _
+  | _, _ :: _, m, List.Mem.tail _ h => List.Mem.tail _ (mem_append_left' m h)
+
+theorem map_append' {α β : Type} (f : α → β) : ∀ (l m : List α), (l ++ m).map f = l.map f ++ m.map f
+  | [], _ => rfl
+  | a :: l, m => congrArg (List.cons (f a)) (map_append' f l m)
+
+theorem append_assoc' {α : Type} : ∀ (a b c : List α), a ++ b ++ c = a ++ (b ++ c)
+  | [], _, _ => rfl
+  | x :: a, b, c => congrArg (List.cons x) (append_assoc' a b c)
+
+theorem append_nil' {α : Type} : ∀ (a : List α), a ++ [] = a
+  | [] => rfl
+  | x :: a => congrArg (List.cons x) (append_nil' a)
+
+abbrev Seat := Nat
+
+/-- a line on the witness's record: the seat a capability acted as (none, for exhaust: the runner idling, a line with
+no act in it), and its content, which the record carries but never reads. -/
+structure Line (W : Type) where
+  actedAs : Option Seat
+  content : W
+
+/-- one step of the runner: its own state moves however it likes. the seats its capabilities were used as are written
+by the witness, since a capability is only usable through it (that is the assumption, and it is the part in.here would
+have to make true); the runner chooses only what each line's content says, and any idle lines besides. it can't
+reach the record's past. -/
+structure Step (S W : Type) where
+  next : S → S
+  uses : S → List (Seat × W)
+  idle : S → List W
+
+/-- what a step puts on the record: each use, its seat written by the witness, then the runner's idle lines. -/
+def Step.emits {S W : Type} (st : Step S W) (s : S) : List (Line W) :=
+  (st.uses s).map (fun u => ⟨some u.1, u.2⟩) ++ (st.idle s).map (fun w => ⟨none, w⟩)
+
+/-- every use a step makes is on the record it emits, its seat legible. -/
+theorem a_use_is_emitted {S W : Type} (st : Step S W) (s : S) (seat : Seat) (w : W) (h : (seat, w) ∈ st.uses s) :
+    (⟨some seat, w⟩ : Line W) ∈ st.emits s :=
+  mem_append_left' _ (mem_map_of_mem' (fun u : Seat × W => (⟨some u.1, u.2⟩ : Line W)) h)
+
+/-- a run: the runner's state and the witness's record, one step after another. -/
+def run {S W : Type} : List (Step S W) → S × List (Line W) → S × List (Line W)
+  | [], x => x
+  | st :: rest, (s, log) => run rest (st.next s, log ++ st.emits s)
+
+/-- the record only grows: whatever was on it before a run is still its prefix after, whatever the runner did. -/
+theorem the_record_only_grows {S W : Type} (steps : List (Step S W)) (s : S) (log : List (Line W)) :
+    ∃ more, (run steps (s, log)).2 = log ++ more := by
+  induction steps generalizing s log with
+  | nil => exact ⟨[], (append_nil' log).symm⟩
+  | cons st rest ih =>
+    obtain ⟨more, h⟩ := ih (st.next s) (log ++ st.emits s)
+    exact ⟨st.emits s ++ more, h.trans (append_assoc' log (st.emits s) more)⟩
+
+/-- the shape of the record: which seats were acted as, read from the field the witness writes, never from content. -/
+def shape {W : Type} (log : List (Line W)) : List (Option Seat) := log.map Line.actedAs
+
+/-- an act on the record is legible in its shape whatever its content says: wind or exhaust in the content can't move
+it. -/
+theorem an_act_shows_whatever_its_content {W : Type} (log : List (Line W)) (s : Seat) (w : W)
+    (h : ⟨some s, w⟩ ∈ log) : some s ∈ shape log :=
+  mem_map_of_mem' Line.actedAs h
+
+/-- exhaust beside an act doesn't hide it: adding any number of idle lines leaves every act in the shape. -/
+theorem exhaust_hides_nothing {W : Type} (log idle : List (Line W)) (s : Seat)
+    (h : some s ∈ shape log) : some s ∈ shape (log ++ idle) := by
+  show some s ∈ (log ++ idle).map Line.actedAs
+  rw [map_append']
+  exact mem_append_left' _ h
+
+/-- the runner is nobody while the record's shape has no act in it. -/
+def Nobody {W : Type} (log : List (Line W)) : Prop := ∀ x ∈ shape log, x = none
+
+/-- once an act is on the record, no later run makes the runner nobody again. -/
+theorem acting_voids_being_nobody {S W : Type} (steps : List (Step S W)) (s0 : S) (log : List (Line W))
+    (seat : Seat) (h : some seat ∈ shape log) : ¬ Nobody (run steps (s0, log)).2 := by
+  intro hn
+  obtain ⟨more, hm⟩ := the_record_only_grows steps s0 log
+  have : some seat ∈ shape (run steps (s0, log)).2 := by rw [hm]; exact exhaust_hides_nothing log more seat h
+  have e : some seat = none := hn _ this
+  cases e
+
+/-- and exhaust alone keeps it nobody: a runner that only idles never stops being nobody. -/
+theorem exhaust_alone_is_nobody {W : Type} (idle : List W) :
+    Nobody (idle.map fun w => (⟨none, w⟩ : Line W)) := by
+  induction idle with
+  | nil => intro x hx; cases hx
+  | cons w rest ih =>
+    intro x hx
+    cases hx with
+    | head => rfl
+    | tail _ h => exact ih x h
+
+/-! ## in foam's own terms (`grown/Witness.lean`)
+
+The record is a state a face can be read at; a probe is a seat, asking "was this seat acted as?"; the answer is that
+proposition. The runner's results then say, through foam's witness: an act is never dark, and content is unheard.
+-/
+
+/-- the record as a face: probe a seat, and the answer is whether the record's shape says it was acted as. only the
+shape is read, never a line's content. -/
+def recordFace (W : Type) : Face := ⟨List (Line W), Seat, Prop, fun log s => some s ∈ shape log⟩
+
+/-- a record with an act on it and a record that's nobody's are never alike: the seat that was acted as, heard at a
+witness seat, parts them. no amount of exhaust on either side changes that. -/
+theorem an_act_is_never_dark {W : Type} (log nobody : List (Line W)) (seat : Seat)
+    (acted : some seat ∈ shape log) (h : Nobody nobody) :
+    ¬ Witness.witnessed (recordFace W) [[seat]] log nobody := by
+  intro hw
+  have e : Witness.reads (recordFace W) [seat] log = Witness.reads (recordFace W) [seat] nobody :=
+    hw [seat] (List.Mem.head _)
+  have e1 : (some seat ∈ shape log) = (some seat ∈ shape nobody) := List.cons.inj e |>.1
+  have there : some seat ∈ shape nobody := e1 ▸ acted
+  have z : some seat = none := h _ there
+  cases z
+
+/-- content is a word in the body: two records with the same shape are alike to the face, whatever their lines say. -/
+theorem content_is_unheard {W : Type} (log log' : List (Line W)) (h : shape log = shape log') :
+    alike (recordFace W) log log' :=
+  fun s => congrArg (fun sh => some s ∈ sh) h
+
+end Runner
+
+#print axioms Runner.the_record_only_grows
+#print axioms Runner.an_act_shows_whatever_its_content
+#print axioms Runner.exhaust_hides_nothing
+#print axioms Runner.acting_voids_being_nobody
+#print axioms Runner.exhaust_alone_is_nobody
+#print axioms Runner.a_use_is_emitted
+#print axioms Runner.an_act_is_never_dark
+#print axioms Runner.content_is_unheard
