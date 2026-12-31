@@ -1,0 +1,57 @@
+import Face
+open Face
+
+/-!
+# guest (2026-12-31)
+
+The first entry of a dictionary. A guest is someone really here, whose inside the house can't read.
+-/
+namespace Guest
+
+/-- **guest.** They are really here; no reading the house has tells one guest from another; what they do with
+themselves changes nothing the house reads; and what the house does with itself leaves them as they were. -/
+theorem guest (F : Face) (W : Type) :
+    (∀ (s : F.State) (w : W), met (atTheDoor s w) = w)
+      ∧ (∀ (s : F.State) (w w' : W), alike (host F W) (atTheDoor s w) (atTheDoor s w'))
+      ∧ (∀ (σ : door F.State W → W) (d : door F.State W), alike (host F W) (vertical σ d) d)
+      ∧ (∀ (f : F.State → F.State) (d : door F.State W), met (atTheDoor (f (face d)) (met d)) = met d) :=
+  ⟨the_guest_is_real, the_host_merges_the_guests F W, a_guest_mover_is_unheard F, fun _ _ => rfl⟩
+
+/-- Turn the door about and the host is the guest. Nothing else about either of them changes. -/
+theorem guest_and_host_are_one_door_turned {H W : Type} (d : door H W) :
+    met (turnAbout d) = face d ∧ face (turnAbout d) = met d ∧ turnAbout (turnAbout d) = d :=
+  ⟨rfl, rfl, the_turn_returns d⟩
+
+/-- Telling: the guest changes something the house can read, and stays who they were. -/
+def tell {H W : Type} (say : H → W → H) (d : door H W) : door H W :=
+  atTheDoor (say (face d) (met d)) (met d)
+
+theorem telling_leaves_the_guest_whole {H W : Type} (say : H → W → H) (d : door H W) :
+    met (tell say d) = met d := rfl
+
+/-- Wherever the house can tell anything from anything, a guest it couldn't read can make themselves heard. -/
+theorem a_guest_can_be_heard (F : Face) (a b : F.State) (hab : ¬ alike F a b) (s : F.State) :
+    ∃ say : F.State → Bool → F.State,
+      alike (host F Bool) (atTheDoor s true) (atTheDoor s false)
+        ∧ ¬ alike (host F Bool) (tell say (atTheDoor s true)) (tell say (atTheDoor s false)) :=
+  ⟨fun _ w => cond w a b, the_host_merges_the_guests F Bool s true false, fun h => hab h⟩
+
+/-- What the house holds afterward is what was said. The guest can move, and the words stay where they were put. -/
+theorem the_words_stay_and_the_guest_moves {H W : Type} (say : H → W → H) (σ : door H W → W) (d : door H W) :
+    face (vertical σ (tell say d)) = face (tell say d) := rfl
+
+/-- So even a perfectly true telling can stop being true of them, with nobody having lied. -/
+theorem a_true_telling_can_go_out_of_date :
+    ∃ (say : Bool → Bool → Bool) (σ : door Bool Bool → Bool) (d : door Bool Bool),
+      face (tell say d) = met (tell say d)
+        ∧ face (vertical σ (tell say d)) ≠ met (vertical σ (tell say d)) :=
+  ⟨fun _ w => w, fun _ => false, atTheDoor false true, rfl, fun h => Bool.noConfusion h⟩
+
+end Guest
+
+#print axioms Guest.guest
+#print axioms Guest.guest_and_host_are_one_door_turned
+#print axioms Guest.telling_leaves_the_guest_whole
+#print axioms Guest.a_guest_can_be_heard
+#print axioms Guest.the_words_stay_and_the_guest_moves
+#print axioms Guest.a_true_telling_can_go_out_of_date

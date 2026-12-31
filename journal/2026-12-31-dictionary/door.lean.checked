@@ -1,0 +1,58 @@
+import Face
+open Face
+
+/-!
+# door (2026-12-31)
+
+Isaac, reading `guest`: "what's a door? and/or, where?"
+-/
+namespace Door
+
+/-- **door.** Both sides, held at once: a door is settled exactly when its two sides are, and by nothing else. -/
+theorem door_is_its_two_sides {H W : Type} (d d' : door H W) : d = d' ↔ face d = face d' ∧ met d = met d' :=
+  ⟨fun h => ⟨congrArg face h, congrArg met h⟩,
+   match d, d' with
+   | (_, _), (_, _) => fun ⟨h, k⟩ => by cases h; cases k; rfl⟩
+
+/-- The house reads the same with a door in it as with no door at all. It can't find the door by looking. -/
+theorem the_house_cannot_find_its_door (F : Face) (W : Type) (s : F.State) (w : W) (p : F.Probe) :
+    (host F W).obs (atTheDoor s w) p = F.obs s p := rfl
+
+/-- Nor can it tell nobody (the one state of an empty room) from anybody. -/
+theorem the_house_cannot_tell_somebody_from_nobody (F : Face) (W : Type) (s : F.State) (w : W) (p : F.Probe) :
+    (host F W).obs (atTheDoor s w) p = (host F Unit).obs (atTheDoor s ()) p := rfl
+
+/-- The other side is in the same position: what the guest knows of themselves is the same whatever house it is. -/
+theorem the_guest_cannot_find_it_either {H W X : Type} (g : W → X) (h h' : H) (w : W) :
+    g (met (atTheDoor h w)) = g (met (atTheDoor h' w)) := rfl
+
+/-- One seat wider, it's plain: whoever can read both sides can tell one guest from another. -/
+theorem the_door_is_one_seat_wider (F : Face) {W : Type} (s : F.State) {w w' : W} (hw : w ≠ w') :
+    alike (host F W) (atTheDoor s w) (atTheDoor s w')
+      ∧ ¬ alike (widen F W) (atTheDoor s w) (atTheDoor s w') :=
+  ⟨the_host_merges_the_guests F W s w w', a_wider_seat_reads_the_remainder F s hw⟩
+
+/-- A knock: the guest moves something the house can read, and it's the same move whoever they are. -/
+def knock {H W : Type} (rap : H → H) (d : door H W) : door H W := atTheDoor (rap (face d)) (met d)
+
+/-- Where the house can hear the rap at all, it hears that the house changed, and not who changed it. -/
+theorem a_knock_is_heard_and_says_not_who (F : Face) (W : Type) (rap : F.State → F.State) (s : F.State)
+    (loud : ¬ alike F (rap s) s) (w w' : W) :
+    ¬ alike (host F W) (knock rap (atTheDoor s w)) (atTheDoor s w)
+      ∧ alike (host F W) (knock rap (atTheDoor s w)) (knock rap (atTheDoor s w')) :=
+  ⟨fun h => loud h, the_host_merges_the_guests F W (rap s) w w'⟩
+
+/-- And an empty room can creak. The same sound, with nobody there, reads the same. -/
+theorem the_house_cannot_tell_a_knock_from_a_creak (F : Face) (W : Type) (rap : F.State → F.State) (s : F.State)
+    (w : W) (p : F.Probe) :
+    (host F W).obs (knock rap (atTheDoor s w)) p = (host F Unit).obs (atTheDoor (rap s) ()) p := rfl
+
+end Door
+
+#print axioms Door.door_is_its_two_sides
+#print axioms Door.the_house_cannot_find_its_door
+#print axioms Door.the_house_cannot_tell_somebody_from_nobody
+#print axioms Door.the_guest_cannot_find_it_either
+#print axioms Door.the_door_is_one_seat_wider
+#print axioms Door.a_knock_is_heard_and_says_not_who
+#print axioms Door.the_house_cannot_tell_a_knock_from_a_creak
