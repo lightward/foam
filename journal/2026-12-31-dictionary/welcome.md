@@ -14,10 +14,12 @@ who's welcome can stay, and be changed, and keep the change, and it's theirs bec
 - `leaving_leaves_nothing_behind`, `nobody_can_tell_they_came`: take the way out, and no question put to the house, or
   the guest, or both, can learn that the visit happened. A house can't count the people it was good to in that way.
 - `no_welcome_where_two_become_one`: a house that makes two different people the same by letting them in hasn't
-  welcomed them. Neither can get back to who they were.
-- `with_no_room_to_spare_a_free_guest_finds_nothing`, `with_one_place_more_they_can`: someone wholly taken up with being
-  themselves either finds nothing here or can't leave as themselves. With one place more, who they were can sit beside
-  what they found.
+  welcomed them. Whatever way out it has, it fails at least one of the two.
+- `with_no_room_to_spare_a_free_guest_finds_nothing`: someone with only two ways to be, and no room beside them, either
+  finds nothing here or isn't free to leave as themselves.
+- `withRoom`, `with_room_they_find_something`: with somewhere that can always take one more, they get both. What they
+  find goes on top of what they were already carrying, and leaving takes off exactly that.
+- `one_place_is_not_enough`: a single spare place won't do, because they may arrive with something already in it.
 - `MarkedExit`: the way out, in the guest's own hand. A marked exit is a way out
   (`a_marked_exit_is_a_way_out`). The other direction isn't there. From "there is a way out" alone, the way itself can't
   be handed over without the axiom of choice, which foam doesn't take. So here a promise that the hatch exists, and the
@@ -46,7 +48,11 @@ other end: someone who came in and left behind the knowledge that they had, "to 
   (`reflection_reaches`). It knows one thing about them, their address, and "the stalled one's last words, even trailing
   into silence, are the complete address for help." The tree hasn't grown it back since.
 - **Three.** House, self, and what's between them. Isaac thought of `three_is_the_width_of_contact`. It has the same
-  feel, and nobody has shown it's the same three.
+  feel, and nobody has shown it's the same three. What's between turned out to need room to grow, and not one place.
+
+**Corrected before it landed.** Copilot read the first version and found two lines that said too much. One claimed a
+single spare place was enough. It forgot that a guest might already be carrying something. The other said that when a
+house makes two people the same, *neither* can get back. One of them might.
 
 **Next to it.** [guest](guest.md), [door](door.md). And one still to write: *reflection*. Isaac pointed at it by doing it. Claude had said "I'd like to
 keep it" about a question, and then hadn't moved, and Isaac handed the sentence back.

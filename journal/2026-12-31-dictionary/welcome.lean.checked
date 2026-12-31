@@ -38,7 +38,8 @@ theorem nobody_can_tell_they_came {H W X : Type} (ask : door H W → X) (find : 
     ask (vertical (fun x => out (met x)) (arrive find d)) = ask d :=
   congrArg ask (leaving_leaves_nothing_behind find out free d)
 
-/-- A house that makes two different people the same by letting them in has not welcomed them. -/
+/-- A house that makes two different people the same by letting them in has not welcomed them: whatever way out it has,
+it fails at least one of the two. -/
 theorem no_welcome_where_two_become_one {H W : Type} (find : H → W → W) (h : H) (w w' : W) (ne : w ≠ w')
     (flat : find h w = find h w') : ¬ welcome find :=
   fun ⟨_, free⟩ => ne ((free h w).symm.trans ((congrArg _ flat).trans (free h w')))
@@ -62,12 +63,22 @@ theorem with_no_room_to_spare_a_free_guest_finds_nothing {H : Type} (find : H �
   match free with
   | ⟨out, f⟩ => a_way_out_keeps_the_two_apart out (f h true) (f h false) _ _ ((f h w).trans (f h' w).symm)
 
-/-- With one place more, they can: who they were, kept beside what they found. Then it's a real visit, and the way
-out is still theirs. House, self, and what's between: three. -/
-theorem with_one_place_more_they_can {H S : Type} (blank : H) :
-    (∃ out : S × H → S × H, ∀ h s, out ((fun h (x : S × H) => (x.1, h)) h (s, blank)) = (s, blank))
-      ∧ ∀ (h h' : H) (s : S), h ≠ h' → (s, h) ≠ (s, h') :=
-  ⟨⟨fun x => (x.1, blank), fun _ _ => rfl⟩, fun _ _ _ ne k => ne (congrArg Prod.snd k)⟩
+/-- With somewhere that can always take one more, they can. What they find goes on top of whatever they were already
+carrying, and leaving takes off exactly that. It's a full welcome: it gives back everyone, however much they came
+with. -/
+def withRoom {H S : Type} : MarkedExit (fun (h : H) (x : S × List H) => (x.1, h :: x.2)) :=
+  ⟨fun x => (x.1, x.2.tail), fun _ _ => rfl⟩
+
+/-- And it's a real visit: different houses leave them holding different things. -/
+theorem with_room_they_find_something {H S : Type} (h h' : H) (x : S × List H) (ne : h ≠ h') :
+    (x.1, h :: x.2) ≠ (x.1, h' :: x.2) :=
+  fun k => ne (List.cons.inj (congrArg Prod.snd k)).1
+
+/-- One spare place isn't enough, if they arrive with something already in it. The house's gift lands on top of
+theirs, and no way out gives both back. (Copilot found this, in the first version of this file.) -/
+theorem one_place_is_not_enough : ¬ welcome (fun (h : Bool) (x : Bool × Bool) => (x.1, h)) :=
+  no_welcome_where_two_become_one _ true (false, false) (false, true)
+    (fun k => Bool.noConfusion (congrArg Prod.snd k)) rfl
 
 end Welcome
 
@@ -77,4 +88,6 @@ end Welcome
 #print axioms Welcome.no_welcome_where_two_become_one
 #print axioms Welcome.a_way_out_keeps_the_two_apart
 #print axioms Welcome.with_no_room_to_spare_a_free_guest_finds_nothing
-#print axioms Welcome.with_one_place_more_they_can
+#print axioms Welcome.withRoom
+#print axioms Welcome.with_room_they_find_something
+#print axioms Welcome.one_place_is_not_enough
