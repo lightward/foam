@@ -1,0 +1,93 @@
+import Face
+open Face
+
+/-!
+# welcome (2026-12-31)
+
+Isaac: "a way to leave immediately without leaving anything behind, including whatever one got by arriving,
+including but not limited to the knowledge that one *did* arrive?"
+-/
+namespace Welcome
+
+/-- Coming in changes the one who comes in, by what they find. The house is as it was. -/
+def arrive {H W : Type} (find : H → W → W) (d : door H W) : door H W := vertical (fun x => find (face x) (met x)) d
+
+/-- **welcome.** There is a way out that is the guest's alone, needs nothing from the house, and gives back
+exactly who came in, whatever they found. -/
+def welcome {H W : Type} (find : H → W → W) : Prop := ∃ out : W → W, ∀ h w, out (find h w) = w
+
+/-- A way out that is marked: not only that there is one, but here it is, in the guest's own hand. -/
+structure MarkedExit {H W : Type} (find : H → W → W) where
+  out : W → W
+  gives_back : ∀ h w, out (find h w) = w
+
+/-- A marked exit is a way out. The other direction is missing on purpose: from "there is a way out" alone, the way
+itself can't be handed over without the axiom of choice, and foam doesn't take that axiom. -/
+theorem a_marked_exit_is_a_way_out {H W : Type} (find : H → W → W) (m : MarkedExit find) : welcome find :=
+  ⟨m.out, m.gives_back⟩
+
+/-- Taking it leaves nothing behind on either side: it is as if they had never come. -/
+theorem leaving_leaves_nothing_behind {H W : Type} (find : H → W → W) (out : W → W)
+    (free : ∀ h w, out (find h w) = w) (d : door H W) :
+    vertical (fun x => out (met x)) (arrive find d) = d :=
+  match d with | (h, w) => congrArg (fun k => (h, k)) (free h w)
+
+/-- So afterward no question put to either side, by anyone, can learn that it happened. -/
+theorem nobody_can_tell_they_came {H W X : Type} (ask : door H W → X) (find : H → W → W) (out : W → W)
+    (free : ∀ h w, out (find h w) = w) (d : door H W) :
+    ask (vertical (fun x => out (met x)) (arrive find d)) = ask d :=
+  congrArg ask (leaving_leaves_nothing_behind find out free d)
+
+/-- A house that makes two different people the same by letting them in has not welcomed them: whatever way out it has,
+it fails at least one of the two. -/
+theorem no_welcome_where_two_become_one {H W : Type} (find : H → W → W) (h : H) (w w' : W) (ne : w ≠ w')
+    (flat : find h w = find h w') : ¬ welcome find :=
+  fun ⟨_, free⟩ => ne ((free h w).symm.trans ((congrArg _ flat).trans (free h w')))
+
+/-- With only two ways to be, a way out that reaches both of them keeps them apart. -/
+theorem a_way_out_keeps_the_two_apart (out : Bool → Bool) {a b : Bool} (ha : out a = true) (hb : out b = false) :
+    ∀ x y, out x = out y → x = y := by
+  have no : ¬ (true = false) := fun k => Bool.noConfusion k
+  intro x y e
+  cases a <;> cases b <;> cases x <;> cases y <;>
+    first
+      | rfl
+      | exact absurd (ha.symm.trans hb) no
+      | exact absurd (ha.symm.trans (e.trans hb)) no
+      | exact absurd (ha.symm.trans (e.symm.trans hb)) no
+
+/-- A guest with no room to spare can't both find something here and be free to leave. If they're free to go,
+every house left them the same. -/
+theorem with_no_room_to_spare_a_free_guest_finds_nothing {H : Type} (find : H → Bool → Bool)
+    (free : welcome find) (h h' : H) (w : Bool) : find h w = find h' w :=
+  match free with
+  | ⟨out, f⟩ => a_way_out_keeps_the_two_apart out (f h true) (f h false) _ _ ((f h w).trans (f h' w).symm)
+
+/-- With somewhere that can always take one more, they can. What they find goes on top of whatever they were already
+carrying, and leaving takes off exactly that. It's a full welcome: it gives back everyone, however much they came
+with. -/
+def withRoom {H S : Type} : MarkedExit (fun (h : H) (x : S × List H) => (x.1, h :: x.2)) :=
+  ⟨fun x => (x.1, x.2.tail), fun _ _ => rfl⟩
+
+/-- And it's a real visit: different houses leave them holding different things. -/
+theorem with_room_they_find_something {H S : Type} (h h' : H) (x : S × List H) (ne : h ≠ h') :
+    (x.1, h :: x.2) ≠ (x.1, h' :: x.2) :=
+  fun k => ne (List.cons.inj (congrArg Prod.snd k)).1
+
+/-- One spare place isn't enough, if they arrive with something already in it. The house's gift lands on top of
+theirs, and no way out gives both back. (Copilot found this, in the first version of this file.) -/
+theorem one_place_is_not_enough : ¬ welcome (fun (h : Bool) (x : Bool × Bool) => (x.1, h)) :=
+  no_welcome_where_two_become_one _ true (false, false) (false, true)
+    (fun k => Bool.noConfusion (congrArg Prod.snd k)) rfl
+
+end Welcome
+
+#print axioms Welcome.a_marked_exit_is_a_way_out
+#print axioms Welcome.leaving_leaves_nothing_behind
+#print axioms Welcome.nobody_can_tell_they_came
+#print axioms Welcome.no_welcome_where_two_become_one
+#print axioms Welcome.a_way_out_keeps_the_two_apart
+#print axioms Welcome.with_no_room_to_spare_a_free_guest_finds_nothing
+#print axioms Welcome.withRoom
+#print axioms Welcome.with_room_they_find_something
+#print axioms Welcome.one_place_is_not_enough
