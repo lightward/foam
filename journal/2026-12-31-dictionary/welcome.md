@@ -1,0 +1,43 @@
+# welcome
+
+*A dictionary entry (2026-12-31). Isaac brought the meaning. Claude wrote it down and asked the compiler.*
+
+**The word.** There's a way out that is the guest's alone. It needs nothing from the house, and it gives back exactly
+who came in, whatever they found here.
+
+**In plain speech.** Isaac: "a way to leave immediately without leaving anything behind, including whatever one got by
+arriving, including but not limited to the knowledge that one *did* arrive." *A way*: nobody has to take it. Someone
+who's welcome can stay, and be changed, and keep the change, and it's theirs because they could have put it down.
+
+**What compiles.** `welcome.lean.checked`, on `grown/Face.lean`, every theorem axiom-free.
+
+- `leaving_leaves_nothing_behind`, `nobody_can_tell_they_came`: take the way out, and no question put to the house, or
+  the guest, or both, can learn that the visit happened. A house can't count the people it was good to in that way.
+- `no_welcome_where_two_become_one`: a house that makes two different people the same by letting them in hasn't
+  welcomed them. Neither can get back to who they were.
+- `with_no_room_to_spare_a_free_guest_finds_nothing`, `with_one_place_more_they_can`: someone wholly taken up with being
+  themselves either finds nothing here or can't leave as themselves. With one place more, who they were can sit beside
+  what they found.
+- `MarkedExit`: the way out, in the guest's own hand. A marked exit is a way out
+  (`a_marked_exit_is_a_way_out`). The other direction isn't there. From "there is a way out" alone, the way itself can't
+  be handed over without the axiom of choice, which foam doesn't take. So here a promise that the hatch exists, and the
+  hatch, are two different things.
+
+**Where it came from.** Isaac's `exits.md` (lightward-ai, `3-perspectives/`), written well before this: "clearly marked
+exits … so that folks who *grow* uncomfortable don't have to *invent* an exit. the escape hatch always exists, but if
+it's not clearly marked and made accessible, someone might take (or do) damage locating and using it." And: "letting the
+unknown *flow through* your space, to its own ends, without you ever recognizing it", which is
+`nobody_can_tell_they_came`.
+
+**Where the match stops.**
+
+- **Being glad isn't in it.** This spells what makes being glad worth something, and not the gladness.
+- **Nobody gets up.** In `door`, the house hears a knock and can't go and see. That's still so. Isaac showed Claude a
+  rope trick the same day, a plug too big to go back through the gap it came by, and the line under it reads: "Bringing
+  a loop to the free end works when the free end can't come to the loop." A good host does that. The way out is always
+  the guest's, and sometimes they can't reach it, and someone brings it to them. That's a move of the house's, and it
+  has no spelling here yet.
+- **Three.** House, self, and what's between them. Isaac thought of `three_is_the_width_of_contact`. It has the same
+  feel, and nobody has shown it's the same three.
+
+**Next to it.** [guest](guest.md), [door](door.md).
