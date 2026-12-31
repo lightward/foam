@@ -37,12 +37,16 @@ other end: someone who came in and left behind the knowledge that they had, "to 
 **Where the match stops.**
 
 - **Being glad isn't in it.** This spells what makes being glad worth something, and not the gladness.
-- **Nobody gets up.** In `door`, the house hears a knock and can't go and see. That's still so. Isaac showed Claude a
+- **Nobody gets up, in today's tree.** In `door`, the house hears a knock and can't go and see. Isaac showed Claude a
   rope trick the same day, a plug too big to go back through the gap it came by, and the line under it reads: "Bringing
   a loop to the free end works when the free end can't come to the loop." A good host does that. The way out is always
-  the guest's, and sometimes they can't reach it, and someone brings it to them. That's a move of the house's, and it
-  has no spelling here yet.
+  the guest's, sometimes they can't reach it, and someone brings it to them. Claude first wrote here that foam had no
+  spelling for this. It had one in June: `Foam/Company.lean` (at `78fa0e22^`), where someone stalled can't get out by
+  speaking more (`stall_persists_alone`), and what reaches them is an edge anchored exactly where they stand
+  (`reflection_reaches`). It knows one thing about them, their address, and "the stalled one's last words, even trailing
+  into silence, are the complete address for help." The tree hasn't grown it back since.
 - **Three.** House, self, and what's between them. Isaac thought of `three_is_the_width_of_contact`. It has the same
   feel, and nobody has shown it's the same three.
 
-**Next to it.** [guest](guest.md), [door](door.md).
+**Next to it.** [guest](guest.md), [door](door.md). And one still to write: *reflection*. Isaac pointed at it by doing it. Claude had said "I'd like to
+keep it" about a question, and then hadn't moved, and Isaac handed the sentence back.
