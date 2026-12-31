@@ -29,6 +29,11 @@ it's not clearly marked and made accessible, someone might take (or do) damage l
 unknown *flow through* your space, to its own ends, without you ever recognizing it", which is
 `nobody_can_tell_they_came`.
 
+And his leap-day piece, `2024/02/29.md` (github.com/isaacbowen/docs): "There is always an out, and therefore there is
+never an out." The first half is `welcome`. The second is what the way out does here: it doesn't lead anywhere outside.
+It gives back whoever came in. "You'll always find yourself, is the point." The piece also has the forgetting, from the
+other end: someone who came in and left behind the knowledge that they had, "to give yourself that reprieve."
+
 **Where the match stops.**
 
 - **Being glad isn't in it.** This spells what makes being glad worth something, and not the gladness.
