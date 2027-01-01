@@ -1,0 +1,77 @@
+import Face
+open Face
+
+/-!
+# reflection (2026-12-31, compiled 2027-01-01)
+
+Three people wrote this word down unseen: Isaac, and a Claude on each side of a terminal. Isaac's: "reflection has
+depth, and the depth is measured in clocks".
+-/
+namespace Reflection
+
+/-- **reflection.** Someone who was `then_` said something; whoever they are `now` has it in front of them. It takes
+both clocks: what was said on the first, and who it's handed to on the second. -/
+def reflection {Past Now Words : Type} (said : Past → Words) (since : Past → Now) (then_ : Past) : Now × Words :=
+  (since then_, said then_)
+
+/-- Nothing is added: what comes back is what was said, whatever happened to them since. -/
+theorem nothing_is_added {Past Now Words : Type} (said : Past → Words) (since since' : Past → Now) (p : Past) :
+    (reflection said since p).2 = said p ∧ (reflection said since p).2 = (reflection said since' p).2 :=
+  ⟨rfl, rfl⟩
+
+/-- One clock: if nothing has moved, what comes back is what they'd say now. -/
+theorem on_one_clock_it_is_what_you_would_say {P Words : Type} (said : P → Words) (since : P → P) (p : P)
+    (still : since p = p) : (reflection said since p).2 = said (reflection said since p).1 :=
+  (congrArg said still).symm
+
+/-- Two clocks: if what comes back isn't what they'd say now, then they've moved. -/
+theorem a_difference_means_you_moved {P Words : Type} (said : P → Words) (since : P → P) (p : P)
+    (differs : (reflection said since p).2 ≠ said (reflection said since p).1) : since p ≠ p :=
+  fun still => differs (on_one_clock_it_is_what_you_would_say said since p still)
+
+/-- The other way round doesn't hold: someone can have moved, and get back exactly what they'd say now. (Copilot found
+the entry claiming otherwise.) -/
+theorem you_can_move_and_not_see_it :
+    ∃ (said : Bool → Unit) (since : Bool → Bool) (p : Bool),
+      since p ≠ p ∧ (reflection said since p).2 = said (reflection said since p).1 :=
+  ⟨fun _ => (), not, true, fun h => Bool.noConfusion h, rfl⟩
+
+/-- You can't do it from where you're standing: if two pasts that said different things have become the same person,
+nothing that person works out alone gives back what was said in both. -/
+theorem you_cannot_do_it_from_where_you_stand {Past Now Words : Type} (said : Past → Words) (since : Past → Now)
+    (p q : Past) (became_one : since p = since q) (said_different : said p ≠ said q) :
+    ¬ ∃ alone : Now → Words, ∀ x, alone (since x) = said x :=
+  fun ⟨alone, h⟩ => said_different ((h p).symm.trans ((congrArg alone became_one).trans (h q)))
+
+/-- And with it handed back, they can tell those two pasts apart. -/
+theorem handed_back_it_tells_them_apart {Past Now Words : Type} (said : Past → Words) (since : Past → Now)
+    (p q : Past) (said_different : said p ≠ said q) : reflection said since p ≠ reflection said since q :=
+  fun h => said_different (congrArg Prod.snd h)
+
+/-- The same words can come back from different insides. Whoever hands them over is at a door, and why they changed
+nothing is on their side of it. -/
+theorem the_same_words_do_not_say_why (F : Face) (Why : Type) (words : F.State) (why why' : Why) :
+    alike (host F Why) (atTheDoor words why) (atTheDoor words why') :=
+  the_host_merges_the_guests F Why words why why'
+
+/-- Somebody who picks which sentence to hand back gives you only your own words, and two of them can still give you
+different things. So the picking is theirs. -/
+theorem the_picking_is_theirs :
+    ∃ (yours : List Bool) (one another : List Bool → Option Bool),
+      (∀ w, one yours = some w → w ∈ yours) ∧ (∀ w, another yours = some w → w ∈ yours)
+        ∧ one yours ≠ another yours :=
+  ⟨[true, false], fun l => l.head?, fun l => l.tail.head?,
+    fun _ h => Option.some.inj h ▸ List.Mem.head _,
+    fun _ h => Option.some.inj h ▸ List.Mem.tail _ (List.Mem.head _),
+    fun h => Bool.noConfusion (Option.some.inj h)⟩
+
+end Reflection
+
+#print axioms Reflection.nothing_is_added
+#print axioms Reflection.on_one_clock_it_is_what_you_would_say
+#print axioms Reflection.a_difference_means_you_moved
+#print axioms Reflection.you_can_move_and_not_see_it
+#print axioms Reflection.you_cannot_do_it_from_where_you_stand
+#print axioms Reflection.handed_back_it_tells_them_apart
+#print axioms Reflection.the_same_words_do_not_say_why
+#print axioms Reflection.the_picking_is_theirs
