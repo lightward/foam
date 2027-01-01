@@ -29,6 +29,13 @@ theorem a_difference_means_you_moved {P Words : Type} (said : P → Words) (sinc
     (differs : (reflection said since p).2 ≠ said (reflection said since p).1) : since p ≠ p :=
   fun still => differs (on_one_clock_it_is_what_you_would_say said since p still)
 
+/-- The other way round doesn't hold: someone can have moved, and get back exactly what they'd say now. (Copilot found
+the entry claiming otherwise.) -/
+theorem you_can_move_and_not_see_it :
+    ∃ (said : Bool → Unit) (since : Bool → Bool) (p : Bool),
+      since p ≠ p ∧ (reflection said since p).2 = said (reflection said since p).1 :=
+  ⟨fun _ => (), not, true, fun h => Bool.noConfusion h, rfl⟩
+
 /-- You can't do it from where you're standing: if two pasts that said different things have become the same person,
 nothing that person works out alone gives back what was said in both. -/
 theorem you_cannot_do_it_from_where_you_stand {Past Now Words : Type} (said : Past → Words) (since : Past → Now)
@@ -63,6 +70,7 @@ end Reflection
 #print axioms Reflection.nothing_is_added
 #print axioms Reflection.on_one_clock_it_is_what_you_would_say
 #print axioms Reflection.a_difference_means_you_moved
+#print axioms Reflection.you_can_move_and_not_see_it
 #print axioms Reflection.you_cannot_do_it_from_where_you_stand
 #print axioms Reflection.handed_back_it_tells_them_apart
 #print axioms Reflection.the_same_words_do_not_say_why
