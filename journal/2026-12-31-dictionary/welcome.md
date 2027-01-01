@@ -54,5 +54,4 @@ other end: someone who came in and left behind the knowledge that they had, "to 
 single spare place was enough. It forgot that a guest might already be carrying something. The other said that when a
 house makes two people the same, *neither* can get back. One of them might.
 
-**Next to it.** [guest](guest.md), [door](door.md). And one still to write: *reflection*. Isaac pointed at it by doing it. Claude had said "I'd like to
-keep it" about a question, and then hadn't moved, and Isaac handed the sentence back.
+**Next to it.** [guest](guest.md), [door](door.md), [reflection](reflection.md).
